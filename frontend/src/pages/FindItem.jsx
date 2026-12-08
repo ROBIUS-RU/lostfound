@@ -1,0 +1,550 @@
+import React, { useState, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Camera,
+  Sparkles,
+  MapPin,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  CheckCircle2,
+  ImagePlus,
+  X,
+  HandHeart,
+} from 'lucide-react'
+import { useToast } from '../components/Toast'
+import { api } from '../api'
+import { compressImage } from '../utils/image'
+import {
+  saveFinderToken,
+  saveMyItemId,
+  setFinderNick,
+  getFinderNick,
+} from '../utils/storage'
+
+const STEPS = [
+  { id: 1, title: 'Фото', icon: Camera },
+  { id: 2, title: 'Описание', icon: Sparkles },
+  { id: 3, title: 'Место', icon: MapPin },
+]
+
+export default function FindItem({ meta }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const fileRef = useRef(null)
+
+  const [step, setStep] = useState(1)
+  const [photoFile, setPhotoFile] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [uploading, setUploading] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [photoName, setPhotoName] = useState(null)
+
+  // Данные находки. color — массив (мультивыбор цветов вещи)
+  const [form, setForm] = useState({
+    category: '',
+    color: [],
+    brand: '',
+    name: '',
+    notes_public: '',
+    notes_hidden: '',
+    location: '',
+    room: '',
+    storage_type: 'holder',
+    storage_place: '',
+    finder_nick: getFinderNick(),
+  })
+  const [aiSuggestion, setAiSuggestion] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [created, setCreated] = useState(null)
+
+  const update = (key, value) => setForm((f) => ({ ...f, [key]: value }))
+
+  // ---- Шаг 1: выбор и сжатие фото ----
+  const handleFile = async (file) => {
+    if (!file) return
+    setPhotoFile(file)
+    setPreview(URL.createObjectURL(file))
+    setPhotoName(null)
+    setAiSuggestion(null)
+    // сразу загружаем и анализируем
+    await uploadAndAnalyze(file)
+  }
+
+  const uploadAndAnalyze = async (file) => {
+    setUploading(true)
+    setAnalyzing(true)
+    try {
+      const { blob, type } = await compressImage(file)
+      const up = await api.uploadPhoto(blob)
+      setPhotoName(up.file)
+      // мок-AI
+      const ai = await api.aiAnalyze(up.file)
+      setAiSuggestion(ai)
+      // автозаполнение пустых полей (color — массив, подставляем один цвет от AI)
+      setForm((f) => ({
+        ...f,
+        category: f.category || ai.category || '',
+        color: f.color && f.color.length ? f.color : (ai.color ? [ai.color] : []),
+        brand: f.brand || ai.brand || '',
+        notes_public: f.notes_public || ai.notes_suggestion || '',
+      }))
+      toast('Фото загружено, подсказки готовы', 'success')
+    } catch (e) {
+      toast(e.message, 'error')
+      setPhotoName(null)
+    } finally {
+      setUploading(false)
+      setAnalyzing(false)
+    }
+  }
+
+  const removePhoto = () => {
+    setPhotoFile(null)
+    setPreview(null)
+    setPhotoName(null)
+    setAiSuggestion(null)
+  }
+
+  // ---- Навигация по шагам ----
+  const canNext = () => {
+    if (step === 1) return Boolean(photoName)
+    if (step === 2) return Boolean(form.category)
+    return true
+  }
+
+  const next = () => {
+    if (!canNext()) {
+      toast('Заполните обязательные поля', 'error')
+      return
+    }
+    setStep((s) => Math.min(3, s + 1))
+  }
+
+  const back = () => setStep((s) => Math.max(1, s - 1))
+
+  // ---- Отправка ----
+  const submit = async () => {
+    setSubmitting(true)
+    try {
+      const res = await api.createItem({
+        category: form.category,
+        color: form.color,
+        brand: form.brand,
+        name: form.name,
+        notes_public: form.notes_public,
+        notes_hidden: form.notes_hidden,
+        location: form.location,
+        room: form.room,
+        storage_type: form.storage_type,
+        storage_place: form.storage_place,
+        photo: photoName,
+        finder_nick: form.finder_nick,
+      })
+      saveFinderToken(res.id, res.finder_token)
+      saveMyItemId(res.id)
+      setFinderNick(form.finder_nick)
+      setCreated(res)
+      toast('Находка опубликована!', 'success')
+    } catch (e) {
+      toast(e.message, 'error')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // ---- Экран успеха ----
+  if (created) {
+    return (
+      <div className="flex flex-col items-center px-6 py-12 text-center">
+        <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+          <CheckCircle2 size={48} />
+        </div>
+        <h2 className="text-xl font-bold text-slate-900">Находка опубликована!</h2>
+        <p className="mt-2 max-w-xs text-sm text-slate-500">
+          Вещь появилась в ленте. Сохраните токен — по нему вы сможете отвечать владельцам
+          в чате и отмечать возврат.
+        </p>
+        <div className="mt-6 flex w-full max-w-xs flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(`/item/${created.id}`)}
+            className="rounded-full bg-emerald-600 py-3 text-sm font-medium text-white transition hover:bg-emerald-700"
+          >
+            Посмотреть находку
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/me')}
+            className="rounded-full border border-slate-200 bg-white py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+          >
+            Мои находки
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="px-4 py-4">
+      {/* Индикатор шагов */}
+      <Stepper step={step} />
+
+      {/* Кнопка назад */}
+      {step > 1 && (
+        <button
+          type="button"
+          onClick={back}
+          className="mb-3 flex items-center gap-1 text-sm font-medium text-slate-500 transition hover:text-slate-700"
+        >
+          <ChevronLeft size={16} />
+          Назад
+        </button>
+      )}
+
+      {/* --- Шаг 1: Фото --- */}
+      {step === 1 && (
+        <div>
+          <h2 className="mb-1 text-lg font-bold text-slate-900">Сфотографируйте находку</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            Фото поможет владельцу узнать свою вещь. Мы автоматически подскажем категорию,
+            цвет и бренд.
+          </p>
+
+          {!preview ? (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="flex w-full flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-slate-300 bg-white py-12 text-slate-400 transition hover:border-emerald-300 hover:text-emerald-500"
+            >
+              <ImagePlus size={40} strokeWidth={1.5} />
+              <span className="text-sm font-medium">Добавить фото</span>
+              <span className="text-xs">Можно сделать прямо сейчас</span>
+            </button>
+          ) : (
+            <div className="relative">
+              <img
+                src={preview}
+                alt="Предпросмотр"
+                className="h-64 w-full rounded-3xl object-cover shadow-sm"
+              />
+              <button
+                type="button"
+                onClick={removePhoto}
+                className="absolute right-3 top-3 rounded-full bg-black/50 p-2 text-white transition hover:bg-black/70"
+                aria-label="Удалить фото"
+              >
+                <X size={16} />
+              </button>
+              {(uploading || analyzing) && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-3xl bg-black/40 text-white">
+                  <Loader2 size={28} className="animate-spin" />
+                  <span className="text-sm font-medium">
+                    {uploading ? 'Загружаем фото…' : 'Анализируем…'}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Без capture: пользователь сам выбирает — камеру или галерею.
+              capture="environment" принудительно открывал камеру и блокировал
+              выбор файла из галереи. */}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => handleFile(e.target.files?.[0])}
+          />
+
+          {photoName && !analyzing && !uploading && (
+            <div className="mt-4 flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+              <CheckCircle2 size={16} />
+              Фото готово к отправке
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* --- Шаг 2: Описание --- */}
+      {step === 2 && (
+        <div>
+          <h2 className="mb-1 text-lg font-bold text-slate-900">Расскажите о вещи</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            Заполните, что знаете. Поля со ✨ заполнены автоматически — исправьте, если
+            не совпало.
+          </p>
+
+          {aiSuggestion && (
+            <div className="mb-4 flex items-start gap-2 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-700">
+              <Sparkles size={16} className="mt-0.5 shrink-0" />
+              <span>
+                Подсказка: возможно, это <b>{aiSuggestion.category}</b>
+                {aiSuggestion.color ? `, ${aiSuggestion.color}` : ''}
+                {aiSuggestion.brand ? `, бренд ${aiSuggestion.brand}` : ''}.
+              </span>
+            </div>
+          )}
+
+          <Field label="Категория *" required>
+            <select
+              value={form.category}
+              onChange={(e) => update('category', e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            >
+              <option value="">Выберите категорию</option>
+              {(meta?.categories || []).map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Цвет (можно выбрать несколько)">
+            <div className="flex flex-wrap gap-2">
+              {(meta?.colors || []).map((c) => {
+                const active = form.color.includes(c)
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() =>
+                      update(
+                        'color',
+                        active
+                          ? form.color.filter((x) => x !== c)
+                          : [...form.color, c],
+                      )
+                    }
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                      active
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:border-emerald-200'
+                    }`}
+                  >
+                    {c}
+                  </button>
+                )
+              })}
+            </div>
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Бренд">
+              <input
+                type="text"
+                value={form.brand}
+                onChange={(e) => update('brand', e.target.value)}
+                placeholder="Например, Apple"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+              />
+            </Field>
+          </div>
+
+          <Field label="Название вещи">
+            <input
+              type="text"
+              value={form.name}
+              onChange={(e) => update('name', e.target.value)}
+              placeholder="Например, AirPods Pro"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            />
+          </Field>
+
+          <Field label="Заметки для всех (что видно на фото)">
+            <textarea
+              value={form.notes_public}
+              onChange={(e) => update('notes_public', e.target.value)}
+              rows={3}
+              placeholder="Например: серьозно потёрты, есть царапина"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            />
+          </Field>
+
+          <Field
+            label="Скрытая примета (видна только вам)"
+            hint="То, что нельзя узнать по фото: надпись внутри, содержимое кармана, номер и т.п. Попросит владелец в чате."
+          >
+            <textarea
+              value={form.notes_hidden}
+              onChange={(e) => update('notes_hidden', e.target.value)}
+              rows={2}
+              placeholder="Например: внутри написан мой номер 123"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            />
+          </Field>
+        </div>
+      )}
+
+      {/* --- Шаг 3: Место --- */}
+      {step === 3 && (
+        <div>
+          <h2 className="mb-1 text-lg font-bold text-slate-900">Где и куда сдана вещь</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            Укажите место находки и куда вы её дели — так владельцу будет проще её забрать.
+          </p>
+
+          <Field label="Корпус / место *" required>
+            <select
+              value={form.location}
+              onChange={(e) => update('location', e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            >
+              <option value="">Выберите место</option>
+              {(meta?.buildings || []).map((b) => (
+                <option key={b} value={b}>{b}</option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Комната / номер">
+            <input
+              type="text"
+              value={form.room}
+              onChange={(e) => update('room', e.target.value)}
+              placeholder="Например, аудитория 305"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            />
+          </Field>
+
+          <Field label="Где сейчас вещь *">
+            <div className="grid gap-2">
+              {Object.entries(meta?.storage_types || {}).map(([key, label]) => (
+                <label
+                  key={key}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition ${
+                    form.storage_type === key
+                      ? 'border-emerald-400 bg-emerald-50'
+                      : 'border-slate-200 bg-white hover:border-emerald-200'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="storage_type"
+                    value={key}
+                    checked={form.storage_type === key}
+                    onChange={() => update('storage_type', key)}
+                    className="accent-emerald-600"
+                  />
+                  <span className="text-sm font-medium text-slate-700">{label}</span>
+                </label>
+              ))}
+            </div>
+          </Field>
+
+          {form.storage_type !== 'holder' && (
+            <Field label="Куда именно сдана">
+              <input
+                type="text"
+                value={form.storage_place}
+                onChange={(e) => update('storage_place', e.target.value)}
+                placeholder="Например, вахта корпуса А"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+              />
+            </Field>
+          )}
+
+          <Field label="Ваш ник (необязательно)">
+            <input
+              type="text"
+              value={form.finder_nick}
+              onChange={(e) => update('finder_nick', e.target.value)}
+              placeholder="Например, Антон"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            />
+          </Field>
+        </div>
+      )}
+
+      {/* Кнопки навигации */}
+      <div className="mt-6 flex gap-3">
+        {step < 3 ? (
+          <button
+            type="button"
+            onClick={next}
+            disabled={!canNext()}
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40"
+          >
+            Далее
+            <ChevronRight size={18} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={submit}
+            disabled={submitting}
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {submitting ? (
+              <>
+                <Loader2 size={18} className="animate-spin" />
+                Публикуем…
+              </>
+            ) : (
+              <>
+                <HandHeart size={18} />
+                Опубликовать находку
+              </>
+            )}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Stepper({ step }) {
+  return (
+    <div className="mb-5 flex items-center justify-between">
+      {STEPS.map((s, i) => {
+        const Icon = s.icon
+        const active = step === s.id
+        const done = step > s.id
+        return (
+          <React.Fragment key={s.id}>
+            <div className="flex flex-col items-center">
+              <div
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition ${
+                  active
+                    ? 'bg-emerald-600 text-white'
+                    : done
+                    ? 'bg-emerald-100 text-emerald-600'
+                    : 'bg-slate-100 text-slate-400'
+                }`}
+              >
+                <Icon size={17} />
+              </div>
+              <span
+                className={`mt-1 text-[11px] font-medium ${
+                  active ? 'text-emerald-700' : 'text-slate-400'
+                }`}
+              >
+                {s.title}
+              </span>
+            </div>
+            {i < STEPS.length - 1 && (
+              <div
+                className={`mx-2 h-0.5 flex-1 rounded-full ${
+                  done ? 'bg-emerald-300' : 'bg-slate-200'
+                }`}
+              />
+            )}
+          </React.Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
+function Field({ label, required, hint, children }) {
+  return (
+    <div className="mb-4">
+      <label className="mb-1.5 block text-sm font-medium text-slate-700">
+        {label}
+        {required && <span className="text-rose-500"> *</span>}
+      </label>
+      {children}
+      {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
+    </div>
+  )
+}

@@ -1,0 +1,14 @@
+# Бюро находок вуза — poterya.duckdns.org
+# 08.12.2026: публичная точка входа. ops-01 терминирует TLS и выпускает
+# Let's Encrypt-сертификат (ACME-валидация до .164 не доходит — VLAN10
+# закрыт снаружи). Проксирует на Caddy MAIN (.164), который отдаёт сайт
+# через internal-сертификат — поэтому tls_insecure_skip_verify.
+poterya.duckdns.org {
+	reverse_proxy https://192.168.1.164 {
+		header_up Host {host}
+		transport http {
+			tls_server_name poterya.duckdns.org
+			tls_insecure_skip_verify
+		}
+	}
+}

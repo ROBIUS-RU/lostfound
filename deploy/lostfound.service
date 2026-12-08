@@ -1,0 +1,16 @@
+[Unit]
+Description=Campus Lost and Found (Бюро находок)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /srv/lostfound/server.py
+Environment=LF_DATA=/srv/lostfound
+Environment=LF_PORT=8100
+Restart=on-failure
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

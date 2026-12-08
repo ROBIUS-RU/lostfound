@@ -1,0 +1,46 @@
+import React, { useState, useEffect } from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { ToastProvider } from './components/Toast'
+import Layout from './components/Layout'
+import Feed from './pages/Feed'
+import Search from './pages/Search'
+import FindItem from './pages/FindItem'
+import ItemDetail from './pages/ItemDetail'
+import Chat from './pages/Chat'
+import MyItems from './pages/MyItems'
+import { api } from './api'
+
+export default function App() {
+  const [meta, setMeta] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .meta()
+      .then((m) => {
+        if (!cancelled) setMeta(m)
+      })
+      .catch(() => {
+        // справочники не критичны — работаем с дефолтами
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return (
+    <ToastProvider>
+      <Layout>
+        <Routes>
+          <Route path="/" element={<Feed meta={meta} />} />
+          <Route path="/search" element={<Search meta={meta} />} />
+          <Route path="/find" element={<FindItem meta={meta} />} />
+          <Route path="/item/:id" element={<ItemDetail meta={meta} />} />
+          <Route path="/chat/:id" element={<Chat meta={meta} />} />
+          <Route path="/me" element={<MyItems meta={meta} />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Layout>
+    </ToastProvider>
+  )
+}

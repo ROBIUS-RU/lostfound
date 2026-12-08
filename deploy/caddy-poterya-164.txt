@@ -1,0 +1,29 @@
+# Бюро находок вуза — poterya.duckdns.org
+# 08.12.2026: статика SPA на /srv/lostfound/site, API и фото на backend
+# (lostfound.service, 127.0.0.1:8100, слушает только loopback).
+# TLS — internal: ACME-валидация до .164 не доходит (VLAN10 закрыт снаружи),
+# реальный сертификат выпускает ops-01 (точка входа, VLAN20) и проксирует
+# сюда по HTTPS с SNI=poterya.duckdns.org.
+poterya.duckdns.org {
+	tls internal
+
+	root * /srv/lostfound/site
+	encode zstd gzip
+
+	# API и загрузки фото -> backend.
+	# ВАЖНО: используем handle (не handle_path), чтобы сохранить полный путь
+	# /api/... и /uploads/... — backend ожидает их целиком (его роутер
+	# матчит ^/api/meta$ и т.п.). handle_path срезал бы префикс и дал 404.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8100
+	}
+	handle /uploads/* {
+		reverse_proxy 127.0.0.1:8100
+	}
+
+	# SPA: отдаём статику, неизвестные пути -> index.html
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}
