@@ -28,10 +28,14 @@ const STEPS = [
   { id: 3, title: 'Место', icon: MapPin },
 ]
 
-export default function FindItem({ meta }) {
+export default function FindItem({ meta, initialType = 'found' }) {
   const navigate = useNavigate()
   const toast = useToast()
   const fileRef = useRef(null)
+
+  // Тип поста: «находка» или «потеря» («Я потерял X»)
+  const [type, setType] = useState(initialType)
+  const isLost = type === 'lost'
 
   const [step, setStep] = useState(1)
   const [photoFile, setPhotoFile] = useState(null)
@@ -108,7 +112,8 @@ export default function FindItem({ meta }) {
 
   // ---- Навигация по шагам ----
   const canNext = () => {
-    if (step === 1) return Boolean(photoName)
+    // Для «потерял» фото необязательно — вещь может быть без фотографии
+    if (step === 1) return isLost ? true : Boolean(photoName)
     if (step === 2) return Boolean(form.category)
     return true
   }
@@ -128,6 +133,7 @@ export default function FindItem({ meta }) {
     setSubmitting(true)
     try {
       const res = await api.createItem({
+        type,
         category: form.category,
         color: form.color,
         brand: form.brand,
@@ -136,8 +142,9 @@ export default function FindItem({ meta }) {
         notes_hidden: form.notes_hidden,
         location: form.location,
         room: form.room,
-        storage_type: form.storage_type,
-        storage_place: form.storage_place,
+        // для «потерял» место хранения не имеет смысла
+        storage_type: isLost ? '' : form.storage_type,
+        storage_place: isLost ? '' : form.storage_place,
         photo: photoName,
         finder_nick: form.finder_nick,
       })
@@ -145,7 +152,7 @@ export default function FindItem({ meta }) {
       saveMyItemId(res.id)
       setFinderNick(form.finder_nick)
       setCreated(res)
-      toast('Находка опубликована!', 'success')
+      toast(isLost ? 'Потеря опубликована!' : 'Находка опубликована!', 'success')
     } catch (e) {
       toast(e.message, 'error')
     } finally {
@@ -160,10 +167,13 @@ export default function FindItem({ meta }) {
         <div className="mb-5 flex h-24 w-24 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
           <CheckCircle2 size={48} />
         </div>
-        <h2 className="text-xl font-bold text-slate-900">Находка опубликована!</h2>
+        <h2 className="text-xl font-bold text-slate-900">
+          {isLost ? 'Потеря опубликована!' : 'Находка опубликована!'}
+        </h2>
         <p className="mt-2 max-w-xs text-sm text-slate-500">
-          Вещь появилась в ленте. Сохраните токен — по нему вы сможете отвечать владельцам
-          в чате и отмечать возврат.
+          {isLost
+            ? 'Потеря появилась в ленте «Потери». Сохраните токен — по нему вы сможете отвечать нашедшим в чате и отмечать, что вещь найдена.'
+            : 'Вещь появилась в ленте. Сохраните токен — по нему вы сможете отвечать владельцам в чате и отмечать возврат.'}
         </p>
         <div className="mt-6 flex w-full max-w-xs flex-col gap-3">
           <button
@@ -171,7 +181,7 @@ export default function FindItem({ meta }) {
             onClick={() => navigate(`/item/${created.id}`)}
             className="rounded-full bg-emerald-600 py-3 text-sm font-medium text-white transition hover:bg-emerald-700"
           >
-            Посмотреть находку
+            {isLost ? 'Посмотреть потерю' : 'Посмотреть находку'}
           </button>
           <button
             type="button"
@@ -187,6 +197,32 @@ export default function FindItem({ meta }) {
 
   return (
     <div className="px-4 py-4">
+      {/* Переключатель типа поста */}
+      <div className="mb-4 flex rounded-2xl border border-slate-200 bg-slate-100 p-1">
+        <button
+          type="button"
+          onClick={() => setType('found')}
+          className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${
+            !isLost
+              ? 'bg-white text-emerald-700 shadow-sm'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          Я нашёл вещь
+        </button>
+        <button
+          type="button"
+          onClick={() => setType('lost')}
+          className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${
+            isLost
+              ? 'bg-white text-rose-600 shadow-sm'
+              : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          Я потерял вещь
+        </button>
+      </div>
+
       {/* Индикатор шагов */}
       <Stepper step={step} />
 
@@ -205,11 +241,25 @@ export default function FindItem({ meta }) {
       {/* --- Шаг 1: Фото --- */}
       {step === 1 && (
         <div>
-          <h2 className="mb-1 text-lg font-bold text-slate-900">Сфотографируйте находку</h2>
-          <p className="mb-4 text-sm text-slate-500">
-            Фото поможет владельцу узнать свою вещь. Мы автоматически подскажем категорию,
-            цвет и бренд.
-          </p>
+          {isLost ? (
+            <>
+              <h2 className="mb-1 text-lg font-bold text-slate-900">
+                Добавьте фото потерянной вещи
+              </h2>
+              <p className="mb-4 text-sm text-slate-500">
+                Фото необязательно, но очень помогает: нашедшие узнают вещь по снимку.
+                Можно загрузить фото из галереи или пропустить этот шаг.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="mb-1 text-lg font-bold text-slate-900">Сфотографируйте находку</h2>
+              <p className="mb-4 text-sm text-slate-500">
+                Фото поможет владельцу узнать свою вещь. Мы автоматически подскажем категорию,
+                цвет и бренд.
+              </p>
+            </>
+          )}
 
           {!preview ? (
             <button
@@ -270,10 +320,13 @@ export default function FindItem({ meta }) {
       {/* --- Шаг 2: Описание --- */}
       {step === 2 && (
         <div>
-          <h2 className="mb-1 text-lg font-bold text-slate-900">Расскажите о вещи</h2>
+          <h2 className="mb-1 text-lg font-bold text-slate-900">
+            {isLost ? 'Расскажите о потерянной вещи' : 'Расскажите о вещи'}
+          </h2>
           <p className="mb-4 text-sm text-slate-500">
-            Заполните, что знаете. Поля со ✨ заполнены автоматически — исправьте, если
-            не совпало.
+            {isLost
+              ? 'Опишите вещь как можно точнее — нашедшие смогут узнать её. Особую примету напишите ниже: её увидит только потерявший.'
+              : 'Заполните, что знаете. Поля со ✨ заполнены автоматически — исправьте, если не совпало.'}
           </p>
 
           {aiSuggestion && (
@@ -351,7 +404,7 @@ export default function FindItem({ meta }) {
             />
           </Field>
 
-          <Field label="Заметки для всех (что видно на фото)">
+          <Field label={isLost ? 'Описание (видно всем)' : 'Заметки для всех (что видно на фото)'}>
             <textarea
               value={form.notes_public}
               onChange={(e) => update('notes_public', e.target.value)}
@@ -362,8 +415,12 @@ export default function FindItem({ meta }) {
           </Field>
 
           <Field
-            label="Скрытая примета (видна только вам)"
-            hint="То, что нельзя узнать по фото: надпись внутри, содержимое кармана, номер и т.п. Попросит владелец в чате."
+            label={isLost ? 'Особая примета (знаете только вы)' : 'Скрытая примета (видна только вам)'}
+            hint={
+              isLost
+                ? 'Содержимое, надписи, царапины, что лежало внутри. Нашедший опишет вещь в чате — вы сверитесь по этой примети.'
+                : 'То, что нельзя узнать по фото: надпись внутри, содержимое кармана, номер и т.п. Попросит владелец в чате.'
+            }
           >
             <textarea
               value={form.notes_hidden}
@@ -379,10 +436,22 @@ export default function FindItem({ meta }) {
       {/* --- Шаг 3: Место --- */}
       {step === 3 && (
         <div>
-          <h2 className="mb-1 text-lg font-bold text-slate-900">Где и куда сдана вещь</h2>
-          <p className="mb-4 text-sm text-slate-500">
-            Укажите место находки и куда вы её дели — так владельцу будет проще её забрать.
-          </p>
+          {isLost ? (
+            <>
+              <h2 className="mb-1 text-lg font-bold text-slate-900">Где вы потеряли вещь</h2>
+              <p className="mb-4 text-sm text-slate-500">
+                Укажите место как можно точнее — так нашедшие быстрее поймут, что это их вещь,
+                а вы сможете откликнуться, если её найдут.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className="mb-1 text-lg font-bold text-slate-900">Где и куда сдана вещь</h2>
+              <p className="mb-4 text-sm text-slate-500">
+                Укажите место находки и куда вы её дели — так владельцу будет проще её забрать.
+              </p>
+            </>
+          )}
 
           <Field label="Корпус / место *" required>
             <select
@@ -407,41 +476,46 @@ export default function FindItem({ meta }) {
             />
           </Field>
 
-          <Field label="Где сейчас вещь *">
-            <div className="grid gap-2">
-              {Object.entries(meta?.storage_types || {}).map(([key, label]) => (
-                <label
-                  key={key}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition ${
-                    form.storage_type === key
-                      ? 'border-emerald-400 bg-emerald-50'
-                      : 'border-slate-200 bg-white hover:border-emerald-200'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="storage_type"
-                    value={key}
-                    checked={form.storage_type === key}
-                    onChange={() => update('storage_type', key)}
-                    className="accent-emerald-600"
-                  />
-                  <span className="text-sm font-medium text-slate-700">{label}</span>
-                </label>
-              ))}
-            </div>
-          </Field>
+          {/* Блок хранения нужен только для находок */}
+          {!isLost && (
+            <>
+              <Field label="Где сейчас вещь *">
+                <div className="grid gap-2">
+                  {Object.entries(meta?.storage_types || {}).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition ${
+                        form.storage_type === key
+                          ? 'border-emerald-400 bg-emerald-50'
+                          : 'border-slate-200 bg-white hover:border-emerald-200'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="storage_type"
+                        value={key}
+                        checked={form.storage_type === key}
+                        onChange={() => update('storage_type', key)}
+                        className="accent-emerald-600"
+                      />
+                      <span className="text-sm font-medium text-slate-700">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </Field>
 
-          {form.storage_type !== 'holder' && (
-            <Field label="Куда именно сдана">
-              <input
-                type="text"
-                value={form.storage_place}
-                onChange={(e) => update('storage_place', e.target.value)}
-                placeholder="Например, вахта корпуса А"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-              />
-            </Field>
+              {form.storage_type !== 'holder' && (
+                <Field label="Куда именно сдана">
+                  <input
+                    type="text"
+                    value={form.storage_place}
+                    onChange={(e) => update('storage_place', e.target.value)}
+                    placeholder="Например, вахта корпуса А"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+                  />
+                </Field>
+              )}
+            </>
           )}
 
           <Field label="Ваш ник (необязательно)">
@@ -483,7 +557,7 @@ export default function FindItem({ meta }) {
             ) : (
               <>
                 <HandHeart size={18} />
-                Опубликовать находку
+                {isLost ? 'Опубликовать потерю' : 'Опубликовать находку'}
               </>
             )}
           </button>

@@ -162,6 +162,7 @@ def init_db():
         """
         CREATE TABLE IF NOT EXISTS items (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            type          TEXT NOT NULL DEFAULT 'found',
             category      TEXT NOT NULL,
             color         TEXT DEFAULT '',
             brand         TEXT DEFAULT '',
@@ -205,6 +206,11 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_id);
         """
     )
+    # Миграция: колонка type («находка»/«потеря») для уже созданных БД
+    cols = [r["name"] for r in c.execute("PRAGMA table_info(items)")]
+    if "type" not in cols:
+        c.execute("ALTER TABLE items ADD COLUMN type TEXT NOT NULL DEFAULT 'found'")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_items_type ON items(type)")
     c.commit()
 
 
@@ -308,15 +314,24 @@ def _get_item(c, item_id):
 
 def h_items_create(query, body, headers):
     data = parse_json(body)
+    # Тип поста: «находка» (по умолчанию) или «потеря» («Я потерял X»).
+    item_type = s(data.get("type"), 10) or "found"
+    if item_type not in ("found", "lost"):
+        raise HttpError(400, "Некорректный тип поста")
     category = s(data.get("category"), 100)
     if not category:
         raise HttpError(400, "Укажите категорию")
     if category not in CATEGORIES and not category:
         # допускаем произвольную категорию, но подсвечиваем справочную
         pass
-    storage_type = s(data.get("storage_type"), 30) or "holder"
-    if storage_type not in STORAGE_TYPES:
-        raise HttpError(400, "Некорректный тип хранения")
+    # Для «потерь» место хранения не имеет смысла — поля не обязательны
+    storage_type = s(data.get("storage_type"), 30)
+    if item_type == "lost":
+        storage_type = ""
+    else:
+        storage_type = storage_type or "holder"
+        if storage_type not in STORAGE_TYPES:
+            raise HttpError(400, "Некорректный тип хранения")
 
     photo = s(data.get("photo"), 200)
     if photo and not re.fullmatch(r"[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)", photo):
@@ -338,11 +353,12 @@ def h_items_create(query, body, headers):
     c = db_conn()
     cur = c.execute(
         """INSERT INTO items
-           (category, color, brand, name, notes_public, notes_hidden,
+           (type, category, color, brand, name, notes_public, notes_hidden,
             location, room, storage_type, storage_place, photo,
             status, finder_hash, finder_nick, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?, 'active', ?, ?, ?)""",
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'active', ?, ?, ?)""",
         (
+            item_type,
             category,
             color,
             s(data.get("brand"), 100),
@@ -363,7 +379,9 @@ def h_items_create(query, body, headers):
     c.commit()
     return {
         "id": item_id,
-        "finder_token": finder_token,   # отдаём один раз, клиент сохраняет
+        # Токен автора поста (для «находки» — нашедшего, для «потери» — потерявшего).
+        # Отдаём один раз, клиент сохраняет.
+        "finder_token": finder_token,
         "item": _public_item(_get_item(c, item_id)),
     }
 
@@ -371,6 +389,7 @@ def h_items_create(query, body, headers):
 def _public_item(row, with_hidden=False, finder=False):
     d = {
         "id": row["id"],
+        "type": row["type"] if "type" in row.keys() else "found",
         "category": row["category"],
         "color": row["color"],
         "brand": row["brand"],
@@ -427,6 +446,12 @@ def h_items_list(query, body, headers):
 
     where = ["status='active'"]
     params = []
+
+    # Тип поста: found | lost | (пусто — все)
+    item_type = _qstr(query, "type")
+    if item_type in ("found", "lost"):
+        where.append("type=?")
+        params.append(item_type)
 
     category = _qstr(query, "category")
     if category:
@@ -529,8 +554,13 @@ def h_item_claim(query, body, headers):
     nickname = s(data.get("nickname"), 80) or "Аноним"
     c = db_conn()
     row = _get_item(c, item_id)
+    item_type = row["type"] if "type" in row.keys() else "found"
     if row["status"] != "active":
-        raise HttpError(409, "Находка уже возвращена владельцу")
+        raise HttpError(
+            409,
+            "Находка уже возвращена владельцу" if item_type == "found"
+            else "Вещь уже передана владельцу",
+        )
 
     existing = c.execute(
         "SELECT id FROM threads WHERE item_id=? AND status='open'", (item_id,)
@@ -549,7 +579,9 @@ def h_item_claim(query, body, headers):
     return {"thread_id": thread_id, "thread_token": thread_token, "item_id": item_id}
 
 
-# Ролевые подсказки в чате: нашедший и потерявший видят разный текст.
+# Ролевые подсказки в чате. У «находки» вещь у нашедшего, у «потери» — у
+# нашедшего тоже (он её нашёл), но заявитель — потерявший. Поэтому подсказки
+# зависят и от роли собеседника, и от типа поста.
 THREAD_HINT_FINDER = (
     "Проверка владельца: попросите заявителя назвать примету или содержимое, "
     "которые не видно на фото — царапину, наклейку, что лежит в кармане или "
@@ -558,6 +590,16 @@ THREAD_HINT_FINDER = (
 THREAD_HINT_CLAIMANT = (
     "Нашедший проверит, что вы настоящий владелец. Будьте готовы назвать особую "
     "примету или содержимое вещи, которые не видно на фото."
+)
+THREAD_HINT_LOST_POSTER = (
+    "Проверка нашедшего: попросите его подробно описать вещь — содержимое, "
+    "приметы, царапины, что лежало внутри. Только настоящий владелец знает "
+    "эти детали. Подтверждайте вещь, лишь убедившись в совпадении."
+)
+THREAD_HINT_LOST_CLAIMANT = (
+    "Владелец проверит, что вещь ваша: он попросит описать её — содержимое, "
+    "приметы, состояние. Ответьте подробно, чтобы вещь быстрее вернулась "
+    "хозяину."
 )
 
 
@@ -595,12 +637,18 @@ def h_thread_messages(query, body, headers):
         "SELECT id, sender, body, created_at FROM messages WHERE thread_id=? ORDER BY id",
         (thread_id,),
     ).fetchall()
+    item_type = item["type"] if "type" in item.keys() else "found"
+    if item_type == "lost":
+        # у «потери» автор поста — потерявший, заявитель — нашедший вещи
+        hint = THREAD_HINT_LOST_POSTER if sender == "finder" else THREAD_HINT_LOST_CLAIMANT
+    else:
+        hint = THREAD_HINT_FINDER if sender == "finder" else THREAD_HINT_CLAIMANT
     return {
         "thread_id": thread_id,
         "you_are": sender,
         "status": th["status"],
         "claimant_nick": th["claimant_nick"],
-        "hint": THREAD_HINT_FINDER if sender == "finder" else THREAD_HINT_CLAIMANT,
+        "hint": hint,
         "item": _public_item(item),
         "messages": [
             {"id": m["id"], "sender": m["sender"], "body": m["body"], "created_at": m["created_at"]}
@@ -637,7 +685,11 @@ def h_thread_return(query, body, headers):
     it = c.execute("SELECT * FROM items WHERE id=?", (th["item_id"],)).fetchone()
     fh = sha256_hex(token)
     if fh != it["finder_hash"]:
-        raise HttpError(403, "Только нашедший может отметить возврат")
+        raise HttpError(
+            403,
+            "Только нашедший может отметить возврат" if it["type"] == "found"
+            else "Только потерявший может отметить возврат",
+        )
     c.execute("UPDATE items SET status='returned' WHERE id=?", (th["item_id"],))
     c.execute("UPDATE threads SET status='returned' WHERE id=?", (thread_id,))
     c.commit()
@@ -649,7 +701,7 @@ def h_my_threads(query, body, headers):
     c = db_conn()
     rows = c.execute(
         """SELECT t.id AS thread_id, t.item_id, t.status, t.created_at, t.claimant_nick,
-                  i.category, i.photo, i.status AS item_status, i.name
+                  i.category, i.photo, i.status AS item_status, i.name, i.type
            FROM threads t JOIN items i ON i.id = t.item_id
            WHERE i.finder_hash = ?
            ORDER BY t.created_at DESC""",
@@ -662,6 +714,7 @@ def h_my_threads(query, body, headers):
             "item_id": r["item_id"],
             "category": r["category"],
             "name": r["name"],
+            "type": r["type"] if "type" in r.keys() else "found",
             "photo": r["photo"],
             "photo_url": ("/uploads/" + r["photo"]) if r["photo"] else "",
             "status": r["status"],
@@ -703,7 +756,8 @@ def h_sub_matches(query, body, headers):
     if sub is None:
         raise HttpError(404, "Подписка не найдена")
     filters = json.loads(sub["filters"])
-    where = ["status='active'", "created_at>?"]
+    # Подписки уведомляют только о новых НАХОДКАХ (потери смотрят в ленте)
+    where = ["status='active'", "created_at>?", "type='found'"]
     params = [sub["last_seen"]]
     if filters.get("category"):
         where.append("category=?")

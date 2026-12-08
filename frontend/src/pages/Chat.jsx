@@ -127,6 +127,7 @@ export default function Chat({ meta }) {
 
   const isFinder = thread.you_are === 'finder'
   const closed = thread.status === 'returned'
+  const isLost = thread.item?.type === 'lost'
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col">
@@ -153,7 +154,11 @@ export default function Chat({ meta }) {
               {thread.item?.name || thread.item?.category || 'Находка'}
             </p>
             <p className="truncate text-xs text-slate-500">
-              {isFinder
+              {isLost
+                ? isFinder
+                  ? `Нашедший: ${thread.claimant_nick || 'Аноним'}`
+                  : 'Чат с потерявшим'
+                : isFinder
                 ? `Заявитель: ${thread.claimant_nick || 'Аноним'}`
                 : 'Чат с нашедшим'}
               {closed && ' · закрыт'}

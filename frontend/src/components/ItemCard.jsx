@@ -25,6 +25,16 @@ export default function ItemCard({ item }) {
             <Package size={32} />
           </div>
         )}
+        {/* Бейдж типа поста */}
+        {item.type === 'lost' ? (
+          <span className="absolute left-1.5 top-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+            Потеря
+          </span>
+        ) : (
+          <span className="absolute left-1.5 top-1.5 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+            Находка
+          </span>
+        )}
         {item.status === 'returned' && (
           <div className="absolute inset-0 flex items-center justify-center bg-emerald-600/80">
             <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-700">

@@ -14,12 +14,20 @@ const PERIODS = [
   { value: 'month', label: 'Месяц' },
 ]
 
+const TYPE_TABS = [
+  { value: 'all', label: 'Все' },
+  { value: 'found', label: 'Находки' },
+  { value: 'lost', label: 'Потери' },
+]
+
 export default function Feed({ meta }) {
   const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
+  // Вкладки типа поста: all | found | lost
+  const [typeTab, setTypeTab] = useState('all')
 
   // Активные фильтры. color — массив (мультивыбор)
   const [filters, setFilters] = useState({
@@ -37,6 +45,7 @@ export default function Feed({ meta }) {
       setError(null)
       try {
         const data = await api.listItems({
+          type: typeTab === 'all' ? '' : typeTab,
           category: filters.category,
           color: filters.color,
           building: filters.building,
@@ -53,14 +62,14 @@ export default function Feed({ meta }) {
         setLoading(false)
       }
     },
-    [filters],
+    [filters, typeTab],
   )
 
-  // Загружаем при изменении фильтров
+  // Загружаем при изменении фильтров или вкладки
   useEffect(() => {
     fetchItems(1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters])
+  }, [filters, typeTab])
 
   const resetFilters = () => {
     setFilters({ category: '', color: [], building: '', period: '' })
@@ -74,12 +83,14 @@ export default function Feed({ meta }) {
 
   const hasMore = items.length < total
 
+  const titleByTab = { all: 'Лента', found: 'Находки', lost: 'Потери' }
+
   return (
     <div className="px-4 py-4">
       {/* Заголовок + кнопка фильтров */}
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Находки</h2>
+          <h2 className="text-lg font-bold text-slate-900">{titleByTab[typeTab]}</h2>
           <p className="text-xs text-slate-500">
             {total > 0 ? `Всего ${total}` : 'Загружаем…'}
           </p>
@@ -97,6 +108,26 @@ export default function Feed({ meta }) {
             </span>
           )}
         </button>
+      </div>
+
+      {/* Вкладки типа поста */}
+      <div className="mb-4 flex gap-2 overflow-x-auto scroll-thin">
+        {TYPE_TABS.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            onClick={() => setTypeTab(t.value)}
+            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${
+              typeTab === t.value
+                ? t.value === 'lost'
+                  ? 'bg-rose-600 text-white shadow-sm'
+                  : 'bg-indigo-600 text-white shadow-sm'
+                : 'border border-slate-200 bg-white text-slate-600 hover:border-indigo-200'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
       {/* Список находок */}
@@ -119,12 +150,21 @@ export default function Feed({ meta }) {
           <p className="text-sm">Загружаем находки…</p>
         </div>
       ) : items.length === 0 && !error ? (
-        <EmptyState
-          icon="box"
-          title="Пока ничего не найдено"
-          subtitle="Будьте первым: найдите вещь и помогите её владельцу вернуться к ней."
-          action={{ to: '/find', label: 'Найти вещь' }}
-        />
+        typeTab === 'lost' ? (
+          <EmptyState
+            icon="box"
+            title="Пока никто ничего не потерял"
+            subtitle="Хорошая новость. А если что-то потеряете — публикуйте, и нашедшие откликнутся."
+            action={{ to: '/lost', label: 'Я потерял вещь' }}
+          />
+        ) : (
+          <EmptyState
+            icon="box"
+            title="Пока ничего не найдено"
+            subtitle="Будьте первым: найдите вещь и помогите её владельцу вернуться к ней."
+            action={{ to: '/find', label: 'Найти вещь' }}
+          />
+        )
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2">

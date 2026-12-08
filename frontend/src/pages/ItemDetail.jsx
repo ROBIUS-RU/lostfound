@@ -90,7 +90,7 @@ export default function ItemDetail({ meta }) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-slate-400">
         <Loader2 size={32} className="animate-spin" />
-        <p className="text-sm">Загружаем находку…</p>
+        <p className="text-sm">Загружаем…</p>
       </div>
     )
   }
@@ -113,6 +113,7 @@ export default function ItemDetail({ meta }) {
   if (!item) return null
 
   const returned = item.status === 'returned'
+  const isLost = item.type === 'lost'
 
   return (
     <div className="px-4 py-4">
@@ -139,10 +140,20 @@ export default function ItemDetail({ meta }) {
             <Camera size={48} />
           </div>
         )}
+        {/* Бейдж типа поста */}
+        <div className="absolute right-4 top-4">
+          <span
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold text-white shadow-lg ${
+              isLost ? 'bg-rose-600' : 'bg-emerald-600'
+            }`}
+          >
+            {isLost ? 'Потеря' : 'Находка'}
+          </span>
+        </div>
         {returned && (
           <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
             <CheckCircle2 size={14} />
-            Возвращено владельцу
+            {isLost ? 'Вещь найдена' : 'Возвращено владельцу'}
           </div>
         )}
       </div>
@@ -179,13 +190,15 @@ export default function ItemDetail({ meta }) {
               {fullDate(item.created_at)} · {timeAgo(item.created_at)}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-slate-600">
-            <HandHeart size={15} className="shrink-0 text-slate-400" />
-            <span>
-              {item.storage_type_label}
-              {item.storage_place && ` — ${item.storage_place}`}
-            </span>
-          </div>
+          {!isLost && item.storage_type_label && (
+            <div className="flex items-center gap-2 text-slate-600">
+              <HandHeart size={15} className="shrink-0 text-slate-400" />
+              <span>
+                {item.storage_type_label}
+                {item.storage_place && ` — ${item.storage_place}`}
+              </span>
+            </div>
+          )}
         </dl>
 
         {item.notes_public && (
@@ -215,10 +228,12 @@ export default function ItemDetail({ meta }) {
           <button
             type="button"
             onClick={openClaim}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 py-4 text-base font-semibold text-white shadow-sm transition hover:bg-indigo-700 active:scale-95"
+            className={`flex w-full items-center justify-center gap-2 rounded-full py-4 text-base font-semibold text-white shadow-sm transition active:scale-95 ${
+              isLost ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'
+            }`}
           >
             <HandHeart size={20} />
-            Это моё!
+            {isLost ? 'Я это нашёл!' : 'Это моё!'}
           </button>
         )}
 
@@ -230,7 +245,7 @@ export default function ItemDetail({ meta }) {
               className="flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white py-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             >
               <MessageSquare size={18} />
-              Ответы владельцев
+              {isLost ? 'Отклики нашедших' : 'Ответы владельцев'}
             </button>
             <button
               type="button"
@@ -238,7 +253,7 @@ export default function ItemDetail({ meta }) {
               className="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
             >
               <CheckCircle2 size={18} />
-              Вещь возвращена владельцу
+              {isLost ? 'Вещь вернулась ко мне' : 'Вещь возвращена владельцу'}
             </button>
           </>
         )}
@@ -246,7 +261,7 @@ export default function ItemDetail({ meta }) {
         {returned && isFinder && (
           <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-center text-sm text-emerald-700">
             <CheckCircle2 size={16} className="mr-1 inline" />
-            Вещь возвращена. Спасибо!
+            {isLost ? 'Вещь найдена и вернулась. Спасибо!' : 'Вещь возвращена. Спасибо!'}
           </div>
         )}
       </div>
@@ -255,13 +270,15 @@ export default function ItemDetail({ meta }) {
       <Modal
         open={showClaimModal}
         onClose={() => setShowClaimModal(false)}
-        title="Это ваша вещь?"
+        title={isLost ? 'Вы нашли эту вещь?' : 'Это ваша вещь?'}
         footer={
           <button
             type="button"
             onClick={doClaim}
             disabled={claiming}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            className={`flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold text-white transition disabled:opacity-60 ${
+              isLost ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'
+            }`}
           >
             {claiming ? (
               <>
@@ -271,15 +288,16 @@ export default function ItemDetail({ meta }) {
             ) : (
               <>
                 <HandHeart size={16} />
-                Отправить заявку
+                {isLost ? 'Откликнуться' : 'Отправить заявку'}
               </>
             )}
           </button>
         }
       >
         <p className="mb-4 text-sm text-slate-500">
-          Нашедший проверит вас по скрытой примете в анонимном чате. Ваши данные не
-          собираются — только ник.
+          {isLost
+            ? 'Опишите вещь в анонимном чате — содержимое, приметы, детали. Владелец сверит и подтвердит. Ваши данные не собираются — только ник.'
+            : 'Нашедший проверит вас по скрытой примете в анонимном чате. Ваши данные не собираются — только ник.'}
         </p>
         <label className="mb-1.5 block text-sm font-medium text-slate-700">
           Как к вам обращаться?

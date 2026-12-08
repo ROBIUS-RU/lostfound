@@ -103,26 +103,26 @@ export default function MyItems({ meta }) {
     return (
       <EmptyState
         icon="box"
-        title="Вы ещё ничего не находили"
-        subtitle="Найдите вещь и опубликуйте её — так вы поможете владельцу её вернуть."
-        action={{ to: '/find', label: 'Найти вещь' }}
+        title="Вы ещё ничего не публиковали"
+        subtitle="Найдите вещь и опубликуйте её — так вы поможете владельцу её вернуть. Или публикуйте свою потерю."
+        action={{ to: '/find', label: 'Опубликовать' }}
       />
     )
   }
 
   return (
     <div className="px-4 py-4">
-      <h2 className="mb-1 text-lg font-bold text-slate-900">Мои находки</h2>
+      <h2 className="mb-1 text-lg font-bold text-slate-900">Мои находки и потери</h2>
       <p className="mb-4 text-xs text-slate-500">
-        Вещи, опубликованные с этого устройства
+        Что опубликовано с этого устройства
       </p>
 
-      {/* Чаты от владельцев */}
+      {/* Отклики на посты */}
       {threads.length > 0 && (
         <div className="mb-6">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
             <MessageSquare size={16} className="text-indigo-500" />
-            Заявки владельцев
+            Отклики и заявки
           </h3>
           <div className="space-y-2">
             {threads.map((t) => (
@@ -146,9 +146,19 @@ export default function MyItems({ meta }) {
                     {t.claimant_nick || 'Аноним'}
                   </p>
                   <p className="truncate text-xs text-slate-500">
+                    {t.type === 'lost' ? 'Потеря · ' : ''}
                     {t.name || t.category} · {timeAgo(t.created_at)}
                   </p>
                 </div>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    t.type === 'lost'
+                      ? 'bg-rose-50 text-rose-600'
+                      : 'bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  {t.type === 'lost' ? 'Потеря' : 'Находка'}
+                </span>
                 <ChevronRight size={18} className="shrink-0 text-slate-300" />
               </button>
             ))}
@@ -184,6 +194,7 @@ export default function MyItems({ meta }) {
                   {item.name || item.category}
                 </p>
                 <p className="truncate text-xs text-slate-500">
+                  {item.type === 'lost' ? 'Потеря · ' : ''}
                   {item.location || 'место не указано'} · {timeAgo(item.created_at)}
                 </p>
               </div>
