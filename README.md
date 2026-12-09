@@ -5,6 +5,7 @@
 потерявший — токен чата; всё живёт только в браузере пользователя.
 
 **Публичный адрес:** https://poterya.duckdns.org
+**Репозиторий:** https://github.com/ROBIUS-RU/lostfound
 
 ---
 
