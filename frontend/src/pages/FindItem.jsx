@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Camera,
@@ -20,6 +20,7 @@ import {
   saveMyItemId,
   setFinderNick,
   getFinderNick,
+  getFinderToken,
 } from '../utils/storage'
 
 const STEPS = [
@@ -28,7 +29,7 @@ const STEPS = [
   { id: 3, title: 'Место', icon: MapPin },
 ]
 
-export default function FindItem({ meta, initialType = 'found' }) {
+export default function FindItem({ meta, initialType = 'found', editId = null }) {
   const navigate = useNavigate()
   const toast = useToast()
   const fileRef = useRef(null)
@@ -36,6 +37,12 @@ export default function FindItem({ meta, initialType = 'found' }) {
   // Тип поста: «находка» или «потеря» («Я потерял X»)
   const [type, setType] = useState(initialType)
   const isLost = type === 'lost'
+
+  // Режим редактирования: editId — id карточки, которую правит автор
+  // (авторизация по сохранённому finder-токену).
+  const isEdit = Boolean(editId)
+  const [editLoaded, setEditLoaded] = useState(!isEdit)
+  const [editError, setEditError] = useState(null)
 
   const [step, setStep] = useState(1)
   const [photoFile, setPhotoFile] = useState(null)
@@ -63,6 +70,51 @@ export default function FindItem({ meta, initialType = 'found' }) {
   const [created, setCreated] = useState(null)
 
   const update = (key, value) => setForm((f) => ({ ...f, [key]: value }))
+
+  // В режиме редактирования грузим карточку и предзаполняем форму
+  useEffect(() => {
+    if (!editId) return
+    const token = getFinderToken(editId)
+    if (!token) {
+      setEditError('Нет доступа к редактированию: не найден токен автора на этом устройстве.')
+      setEditLoaded(true)
+      return
+    }
+    let cancelled = false
+    api
+      .getItem(editId, token)
+      .then((item) => {
+        if (cancelled) return
+        setType(item.type || initialType)
+        setForm((f) => ({
+          ...f,
+          category: item.category || '',
+          color: item.color ? item.color.split(',').filter(Boolean) : [],
+          brand: item.brand || '',
+          name: item.name || '',
+          notes_public: item.notes_public || '',
+          notes_hidden: item.notes_hidden || '',
+          location: item.location || '',
+          room: item.room || '',
+          storage_type: item.storage_type || 'holder',
+          storage_place: item.storage_place || '',
+          finder_nick: item.finder_nick || getFinderNick(),
+        }))
+        if (item.photo) {
+          setPhotoName(item.photo)
+          setPreview(item.photo_url)
+        }
+        setEditLoaded(true)
+      })
+      .catch((e) => {
+        if (cancelled) return
+        setEditError(e.message || 'Не удалось загрузить карточку.')
+        setEditLoaded(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [editId, initialType])
 
   // ---- Шаг 1: выбор и сжатие фото ----
   const handleFile = async (file) => {
@@ -131,23 +183,31 @@ export default function FindItem({ meta, initialType = 'found' }) {
   // ---- Отправка ----
   const submit = async () => {
     setSubmitting(true)
+    const payload = {
+      category: form.category,
+      color: form.color,
+      brand: form.brand,
+      name: form.name,
+      notes_public: form.notes_public,
+      notes_hidden: form.notes_hidden,
+      location: form.location,
+      room: form.room,
+      // для «потерял» место хранения не имеет смысла
+      storage_type: isLost ? '' : form.storage_type,
+      storage_place: isLost ? '' : form.storage_place,
+      photo: photoName,
+      finder_nick: form.finder_nick,
+    }
     try {
-      const res = await api.createItem({
-        type,
-        category: form.category,
-        color: form.color,
-        brand: form.brand,
-        name: form.name,
-        notes_public: form.notes_public,
-        notes_hidden: form.notes_hidden,
-        location: form.location,
-        room: form.room,
-        // для «потерял» место хранения не имеет смысла
-        storage_type: isLost ? '' : form.storage_type,
-        storage_place: isLost ? '' : form.storage_place,
-        photo: photoName,
-        finder_nick: form.finder_nick,
-      })
+      if (isEdit) {
+        const token = getFinderToken(editId)
+        await api.updateItem(editId, token, payload)
+        setFinderNick(form.finder_nick)
+        toast('Изменения сохранены', 'success')
+        navigate(`/item/${editId}`)
+        return
+      }
+      const res = await api.createItem({ type, ...payload })
       saveFinderToken(res.id, res.finder_token)
       saveMyItemId(res.id)
       setFinderNick(form.finder_nick)
@@ -195,33 +255,59 @@ export default function FindItem({ meta, initialType = 'found' }) {
     )
   }
 
-  return (
-    <div className="px-4 py-4">
-      {/* Переключатель типа поста */}
-      <div className="mb-4 flex rounded-2xl border border-slate-200 bg-slate-100 p-1">
+  if (isEdit && !editLoaded) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-20 text-slate-400">
+        <Loader2 size={32} className="animate-spin" />
+        <p className="text-sm">Загружаем карточку…</p>
+      </div>
+    )
+  }
+
+  if (isEdit && editError) {
+    return (
+      <div className="px-4 py-12 text-center">
+        <p className="mb-4 text-sm text-rose-600">{editError}</p>
         <button
           type="button"
-          onClick={() => setType('found')}
-          className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${
-            !isLost
-              ? 'bg-white text-emerald-700 shadow-sm'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
+          onClick={() => navigate('/me')}
+          className="rounded-full bg-slate-100 px-5 py-2.5 text-sm font-medium text-slate-600"
         >
-          Я нашёл вещь
-        </button>
-        <button
-          type="button"
-          onClick={() => setType('lost')}
-          className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${
-            isLost
-              ? 'bg-white text-rose-600 shadow-sm'
-              : 'text-slate-500 hover:text-slate-700'
-          }`}
-        >
-          Я потерял вещь
+          ← К моим находкам
         </button>
       </div>
+    )
+  }
+
+  return (
+    <div className="px-4 py-4">
+      {/* Переключатель типа поста (скрыт при редактировании — тип не меняется) */}
+      {!isEdit && (
+        <div className="mb-4 flex rounded-2xl border border-slate-200 bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setType('found')}
+            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${
+              !isLost
+                ? 'bg-white text-emerald-700 shadow-sm'
+                : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            Я нашёл вещь
+          </button>
+          <button
+            type="button"
+            onClick={() => setType('lost')}
+            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${
+              isLost
+                ? 'bg-white text-rose-600 shadow-sm'
+                : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            Я потерял вещь
+          </button>
+        </div>
+      )}
 
       {/* Индикатор шагов */}
       <Stepper step={step} />
@@ -409,7 +495,7 @@ export default function FindItem({ meta, initialType = 'found' }) {
               value={form.notes_public}
               onChange={(e) => update('notes_public', e.target.value)}
               rows={3}
-              placeholder="Например: серьозно потёрты, есть царапина"
+              placeholder="Например: серьёзные потёртости, есть царапина"
               className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
             />
           </Field>
@@ -448,7 +534,8 @@ export default function FindItem({ meta, initialType = 'found' }) {
             <>
               <h2 className="mb-1 text-lg font-bold text-slate-900">Где и куда сдана вещь</h2>
               <p className="mb-4 text-sm text-slate-500">
-                Укажите место находки и куда вы её дели — так владельцу будет проще её забрать.
+                Укажите место, где была найдена вещь, и её текущее местоположение — так владелец
+                сможет быстрее её забрать.
               </p>
             </>
           )}
@@ -552,12 +639,12 @@ export default function FindItem({ meta, initialType = 'found' }) {
             {submitting ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                Публикуем…
+                {isEdit ? 'Сохраняем…' : 'Публикуем…'}
               </>
             ) : (
               <>
                 <HandHeart size={18} />
-                {isLost ? 'Опубликовать потерю' : 'Опубликовать находку'}
+                {isEdit ? 'Сохранить изменения' : isLost ? 'Опубликовать потерю' : 'Опубликовать находку'}
               </>
             )}
           </button>

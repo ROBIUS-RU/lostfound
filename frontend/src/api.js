@@ -71,6 +71,19 @@ export const api = {
       headers: { ...JSON_HEADERS, 'X-Finder-Token': finderToken },
       body: {},
     }),
+  // Редактирование карточки автором (по finder-токену)
+  updateItem: (id, finderToken, payload) =>
+    request(`/api/items/${id}`, {
+      method: 'PUT',
+      headers: { ...JSON_HEADERS, 'X-Finder-Token': finderToken },
+      body: payload,
+    }),
+  // Удаление карточки автором (по finder-токену)
+  deleteItem: (id, finderToken) =>
+    request(`/api/items/${id}`, {
+      method: 'DELETE',
+      headers: { 'X-Finder-Token': finderToken },
+    }),
 
   // Чат «Это моё!»
   claimItem: (id, nickname) =>

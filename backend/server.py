@@ -407,6 +407,8 @@ def _public_item(row, with_hidden=False, finder=False):
     }
     if with_hidden:
         d["notes_hidden"] = row["notes_hidden"]
+        # ник автора виден только ему самому (для предзаполнения формы правки)
+        d["finder_nick"] = row["finder_nick"]
     return d
 
 
@@ -546,6 +548,98 @@ def h_item_return(query, body, headers):
     c.execute("UPDATE threads SET status='returned' WHERE item_id=?", (item_id,))
     c.commit()
     return {"ok": True, "status": "returned"}
+
+
+def h_item_update(query, body, headers):
+    """Редактирование карточки автором (по finder-токену).
+
+    Тип поста (found/lost) и токен автора не меняются — это ядро записи.
+    Фото обновляется только если передано новое валидное имя; пустое/отсутствующее
+    значение оставляет прежнее фото нетронутым.
+    """
+    item_id = int(_qstr(query, "id", "0"))
+    data = parse_json(body)
+    c = db_conn()
+    row = _get_item(c, item_id)
+    fh = _finder_from_headers(c, headers)
+    if fh != row["finder_hash"]:
+        raise HttpError(403, "Нет прав на эту находку")
+    if row["status"] != "active":
+        raise HttpError(409, "Редактирование недоступно: вещь уже возвращена")
+
+    item_type = row["type"] if "type" in row.keys() else "found"
+
+    category = s(data.get("category"), 100)
+    if not category:
+        raise HttpError(400, "Укажите категорию")
+
+    # цвет может прийти массивом или строкой через запятую
+    color_raw = data.get("color", "")
+    if isinstance(color_raw, list):
+        color = ",".join(s(c, 30) for c in color_raw if s(c, 30))[:60]
+    else:
+        color = s(color_raw, 60)
+
+    # для «потерь» место хранения не имеет смысла
+    if item_type == "lost":
+        storage_type = ""
+        storage_place = ""
+    else:
+        storage_type = s(data.get("storage_type"), 30) or row["storage_type"] or "holder"
+        if storage_type not in STORAGE_TYPES:
+            raise HttpError(400, "Некорректный тип хранения")
+        storage_place = s(data.get("storage_place"), 120)
+
+    # фото: меняем только на переданное валидное; иначе сохраняем прежнее
+    photo = row["photo"]
+    if data.get("photo"):
+        p = s(data.get("photo"), 200)
+        if not re.fullmatch(r"[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)", p):
+            raise HttpError(400, "Некорректное имя фото")
+        if not os.path.exists(os.path.join(UPLOAD_DIR, p)):
+            raise HttpError(400, "Фото не загружено")
+        photo = p
+
+    c.execute(
+        """UPDATE items SET
+             category=?, color=?, brand=?, name=?, notes_public=?, notes_hidden=?,
+             location=?, room=?, storage_type=?, storage_place=?, photo=?, finder_nick=?
+           WHERE id=?""",
+        (
+            category, color,
+            s(data.get("brand"), 100),
+            s(data.get("name"), 200),
+            s(data.get("notes_public"), 2000),
+            s(data.get("notes_hidden"), 2000),
+            s(data.get("location"), 120),
+            s(data.get("room"), 60),
+            storage_type, storage_place,
+            photo,
+            s(data.get("finder_nick"), 80),
+            item_id,
+        ),
+    )
+    c.commit()
+    return {"ok": True, "item": _public_item(_get_item(c, item_id))}
+
+
+def h_item_delete(query, body, headers):
+    """Удаление карточки автором (по finder-токену) вместе с чатами и сообщениями."""
+    item_id = int(_qstr(query, "id", "0"))
+    c = db_conn()
+    row = _get_item(c, item_id)
+    fh = _finder_from_headers(c, headers)
+    if fh != row["finder_hash"]:
+        raise HttpError(403, "Нет прав на эту находку")
+    # сначала сообщения и чаты, затем сама вещь
+    c.execute(
+        "DELETE FROM messages WHERE thread_id IN (SELECT id FROM threads WHERE item_id=?)",
+        (item_id,),
+    )
+    c.execute("DELETE FROM threads WHERE item_id=?", (item_id,))
+    c.execute("DELETE FROM items WHERE id=?", (item_id,))
+    c.commit()
+    return {"ok": True}
 
 
 def h_item_claim(query, body, headers):
@@ -807,6 +901,8 @@ ROUTES = [
     ("POST",   r"^/api/items$",                         h_items_create),
     ("GET",    r"^/api/items$",                         h_items_list),
     ("GET",    r"^/api/items/(?P<id>\d+)$",             h_item_get),
+    ("PUT",    r"^/api/items/(?P<id>\d+)$",             h_item_update),
+    ("DELETE", r"^/api/items/(?P<id>\d+)$",             h_item_delete),
     ("POST",   r"^/api/items/(?P<id>\d+)/return$",      h_item_return),
     ("POST",   r"^/api/items/(?P<id>\d+)/claim$",       h_item_claim),
     ("GET",    r"^/api/my-threads$",                    h_my_threads),
@@ -860,7 +956,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Finder-Token, X-Thread-Token")
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
@@ -916,13 +1012,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._handle("POST")
 
+    def do_PUT(self):
+        self._handle("PUT")
+
     def do_DELETE(self):
         self._handle("DELETE")
 
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Finder-Token, X-Thread-Token")
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()

@@ -10,6 +10,8 @@ import {
   Lock,
   MessageSquare,
   ArrowLeft,
+  Pencil,
+  Trash2,
 } from 'lucide-react'
 import { useToast } from '../components/Toast'
 import Modal from '../components/Modal'
@@ -33,8 +35,11 @@ export default function ItemDetail({ meta }) {
   const [showClaimModal, setShowClaimModal] = useState(false)
   const [nickname, setNickname] = useState(getClaimantNick())
   const [claiming, setClaiming] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const isFinder = Boolean(getFinderToken(id))
+  const finderToken = getFinderToken(id)
 
   useEffect(() => {
     let cancelled = false
@@ -83,6 +88,19 @@ export default function ItemDetail({ meta }) {
       setItem((it) => ({ ...it, status: 'returned' }))
     } catch (e) {
       toast(e.message, 'error')
+    }
+  }
+
+  const doDelete = async () => {
+    setDeleting(true)
+    try {
+      await api.deleteItem(id, finderToken)
+      toast('Карточка удалена', 'success')
+      navigate('/me')
+    } catch (e) {
+      toast(e.message, 'error')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -255,6 +273,24 @@ export default function ItemDetail({ meta }) {
               <CheckCircle2 size={18} />
               {isLost ? 'Вещь вернулась ко мне' : 'Вещь возвращена владельцу'}
             </button>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => navigate(`/edit/${id}`)}
+                className="flex flex-1 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              >
+                <Pencil size={16} />
+                Редактировать
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(true)}
+                className="flex flex-1 items-center justify-center gap-2 rounded-full border border-rose-200 bg-white py-3 text-sm font-medium text-rose-600 transition hover:bg-rose-50"
+              >
+                <Trash2 size={16} />
+                Удалить
+              </button>
+            </div>
           </>
         )}
 
@@ -309,6 +345,48 @@ export default function ItemDetail({ meta }) {
           placeholder="Например, Маша или просто «Аноним»"
           className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
         />
+      </Modal>
+
+      {/* Подтверждение удаления карточки */}
+      <Modal
+        open={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        title="Удалить карточку?"
+        footer={
+          <div className="flex w-full gap-3">
+            <button
+              type="button"
+              onClick={() => setShowDeleteModal(false)}
+              disabled={deleting}
+              className="flex-1 rounded-full border border-slate-200 bg-white py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              onClick={doDelete}
+              disabled={deleting}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-rose-600 py-3 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+            >
+              {deleting ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Удаляем…
+                </>
+              ) : (
+                <>
+                  <Trash2 size={16} />
+                  Удалить
+                </>
+              )}
+            </button>
+          </div>
+        }
+      >
+        <p className="mb-4 text-sm text-slate-500">
+          Карточка будет удалена безвозвратно вместе с чатом и сообщениями по ней. Отменить
+          действие нельзя.
+        </p>
       </Modal>
     </div>
   )

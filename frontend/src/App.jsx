@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { ToastProvider } from './components/Toast'
 import Layout from './components/Layout'
 import Feed from './pages/Feed'
@@ -9,6 +9,12 @@ import ItemDetail from './pages/ItemDetail'
 import Chat from './pages/Chat'
 import MyItems from './pages/MyItems'
 import { api } from './api'
+
+// Страница правки: читает id карточки и передаёт FindItem в режим редактирования
+function EditItemPage({ meta }) {
+  const { id } = useParams()
+  return <FindItem meta={meta} editId={id} />
+}
 
 export default function App() {
   const [meta, setMeta] = useState(null)
@@ -37,6 +43,7 @@ export default function App() {
           <Route path="/find" element={<FindItem meta={meta} />} />
           <Route path="/lost" element={<FindItem meta={meta} initialType="lost" />} />
           <Route path="/item/:id" element={<ItemDetail meta={meta} />} />
+          <Route path="/edit/:id" element={<EditItemPage meta={meta} />} />
           <Route path="/chat/:id" element={<Chat meta={meta} />} />
           <Route path="/me" element={<MyItems meta={meta} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
