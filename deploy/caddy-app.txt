@@ -1,9 +1,9 @@
-# Бюро находок вуза — <domain>
-# App-хост: статика SPA в /srv/lostfound/site, API и фото — на backend
+# Бюро находок вуза — poterya.robius.ru (+ poterya.duckdns.org как резерв)
+# App-хост (vainbladeserv, .164): статика SPA в /srv/lostfound/site, API и фото — на backend
 # (lostfound.service, 127.0.0.1:8100, слушает только loopback).
-# TLS — internal: сертификат для этого хоста выпускает edge и проксирует
-# сюда по HTTPS с SNI=<domain>.
-<domain> {
+# TLS — internal: сертификат для этого хоста выпускает edge (ops-01) и проксирует
+# сюда по HTTPS с SNI=poterya.robius.ru.
+poterya.robius.ru, poterya.duckdns.org {
 	tls internal
 
 	root * /srv/lostfound/site
@@ -20,9 +20,18 @@
 		reverse_proxy 127.0.0.1:8100
 	}
 
-	# SPA: отдаём статику, неизвестные пути -> index.html
+	# Hashed-ассеты (JS/CSS с хешем контента в имени): кэш на год
+	@hashed path /assets/*
+	handle @hashed {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# SPA-оболочка и всё остальное: всегда ревалидировать
+	# (index.html не должен кешироваться, иначе клиент сидит на старом бандле)
 	handle {
 		try_files {path} /index.html
+		header Cache-Control "no-cache"
 		file_server
 	}
 }

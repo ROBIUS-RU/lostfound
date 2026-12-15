@@ -50,6 +50,27 @@ export function getThreadToken(threadId) {
   return get(`thread_${threadId}`)
 }
 
+// --- Список своих чатов как заявителя (потерявшего): [{thread_id, token}] ---
+// Нужен, чтобы после перезагрузки/перезакрытия сайта пользователь снова
+// видел свои чаты: токен одного чата по thread_id найти нельзя, поэтому
+// храним пару (thread_id, token) отдельным списком.
+export function getClaimThreads() {
+  try {
+    const raw = get('claim_threads')
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveClaimThread(threadId, token) {
+  const list = getClaimThreads()
+  const i = list.findIndex((t) => t && String(t.thread_id) === String(threadId))
+  if (i >= 0) list[i] = { thread_id: threadId, token }
+  else list.push({ thread_id: threadId, token })
+  set('claim_threads', JSON.stringify(list))
+}
+
 // --- Токен подписки на уведомления ---
 export function saveSubToken(token) {
   set('sub_token', token)

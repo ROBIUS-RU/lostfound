@@ -88,8 +88,14 @@ export const api = {
   // Чат «Это моё!»
   claimItem: (id, nickname) =>
     request(`/api/items/${id}/claim`, { method: 'POST', body: { nickname } }),
-  myThreads: (finderToken) =>
-    request('/api/my-threads', { headers: { 'X-Finder-Token': finderToken } }),
+  // finderTokens — массив токенов (по всем карточкам браузера) или один токен
+  myThreads: (finderTokens) =>
+    request('/api/my-threads', {
+      headers: { 'X-Finder-Token': (Array.isArray(finderTokens) ? finderTokens : [finderTokens]).join(',') },
+    }),
+  // Чаты как заявителя: токены чатов из localStorage (claim_threads)
+  myClaimThreads: (tokens) =>
+    request(`/api/my-claim-threads?t=${encodeURIComponent((tokens || []).join(','))}`),
   threadMessages: (threadId, token) =>
     request(`/api/threads/${threadId}/messages?t=${encodeURIComponent(token)}`),
   threadSend: (threadId, token, body) =>

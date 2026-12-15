@@ -4,6 +4,7 @@ import {
   PackageSearch,
   Loader2,
   MessageSquare,
+  HandHeart,
   CheckCircle2,
   ChevronRight,
   Camera,
@@ -14,6 +15,8 @@ import { api } from '../api'
 import {
   getMyItemIds,
   getFinderToken,
+  getThreadToken,
+  getClaimThreads,
   saveThreadToken,
 } from '../utils/storage'
 import { timeAgo } from '../utils/format'
@@ -24,6 +27,7 @@ export default function MyItems({ meta }) {
 
   const [items, setItems] = useState([])
   const [threads, setThreads] = useState([])
+  const [claimThreads, setClaimThreads] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -43,17 +47,27 @@ export default function MyItems({ meta }) {
           .filter((r) => r.status === 'fulfilled')
           .map((r) => r.value)
 
-        // Чаты от владельцев
+        // Чаты от владельцев: все finder-токены этого браузера, а не только первый
         let loadedThreads = []
-        const anyToken = ids.map(getFinderToken).find(Boolean)
-        if (anyToken) {
-          const t = await api.myThreads(anyToken)
+        const finderTokens = ids.map(getFinderToken).filter(Boolean)
+        if (finderTokens.length) {
+          const t = await api.myThreads(finderTokens)
           loadedThreads = t.threads || []
+        }
+
+        // Мои чаты как заявителя (потерявшего): токены из localStorage.
+        // Без этого чат терялся при закрытии сайта — возвращаться было некуда.
+        let loadedClaim = []
+        const claimList = getClaimThreads()
+        if (claimList.length) {
+          const ct = await api.myClaimThreads(claimList.map((x) => x.token))
+          loadedClaim = ct.threads || []
         }
 
         if (!cancelled) {
           setItems(loadedItems)
           setThreads(loadedThreads)
+          setClaimThreads(loadedClaim)
         }
       } catch (e) {
         if (!cancelled) setError(e.message)
@@ -72,6 +86,16 @@ export default function MyItems({ meta }) {
     // Нашедший открывает чат своим finder-токеном находки
     const ft = getFinderToken(t.item_id)
     if (ft) saveThreadToken(t.thread_id, ft)
+    navigate(`/chat/${t.thread_id}`)
+  }
+
+  const openClaimThread = (t) => {
+    // Заявитель открывает чат сохранённым thread-токеном
+    const entry = getClaimThreads().find(
+      (x) => x && String(x.thread_id) === String(t.thread_id),
+    )
+    const token = (entry && entry.token) || getThreadToken(t.thread_id)
+    if (token) saveThreadToken(t.thread_id, token)
     navigate(`/chat/${t.thread_id}`)
   }
 
@@ -99,7 +123,7 @@ export default function MyItems({ meta }) {
     )
   }
 
-  if (items.length === 0 && threads.length === 0) {
+  if (items.length === 0 && threads.length === 0 && claimThreads.length === 0) {
     return (
       <EmptyState
         icon="box"
@@ -116,6 +140,57 @@ export default function MyItems({ meta }) {
       <p className="mb-4 text-xs text-slate-500">
         Что опубликовано с этого устройства
       </p>
+
+      {/* Мои чаты как заявителя (потерявшего вещь) */}
+      {claimThreads.length > 0 && (
+        <div className="mb-6">
+          <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <HandHeart size={16} className="text-rose-500" />
+            Мои чаты (я потерял)
+          </h3>
+          <div className="space-y-2">
+            {claimThreads.map((t) => {
+              const closed = t.status === 'returned' || t.item_status === 'returned'
+              return (
+                <button
+                  key={t.thread_id}
+                  type="button"
+                  onClick={() => openClaimThread(t)}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-rose-200"
+                >
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                    {t.photo_url ? (
+                      <img src={t.photo_url} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-slate-300">
+                        <Camera size={18} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-slate-800">
+                      {t.name || t.category || 'Вещь'}
+                    </p>
+                    <p className="truncate text-xs text-slate-500">
+                      {t.type === 'lost' ? 'Потеря' : 'Находка'} · {timeAgo(t.created_at)}
+                    </p>
+                  </div>
+                  {closed ? (
+                    <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                      Возвращено
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
+                      Чат открыт
+                    </span>
+                  )}
+                  <ChevronRight size={18} className="shrink-0 text-slate-300" />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Отклики на посты */}
       {threads.length > 0 && (

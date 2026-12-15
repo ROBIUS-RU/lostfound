@@ -790,16 +790,20 @@ def h_thread_return(query, body, headers):
     return {"ok": True, "status": "returned"}
 
 
-def h_my_threads(query, body, headers):
-    fh = _finder_from_headers(None, headers)
-    c = db_conn()
+def _tokens_to_hashes(raw, limit=50):
+    """Список токенов (через запятую) -> список sha256-хэшей."""
+    return [sha256_hex(t.strip()) for t in raw.split(",") if t.strip()][:limit]
+
+
+def _threads_rows(c, where_sql, params):
+    """Общий SELECT для списков чатов (нашедшего и заявителя)."""
     rows = c.execute(
         """SELECT t.id AS thread_id, t.item_id, t.status, t.created_at, t.claimant_nick,
                   i.category, i.photo, i.status AS item_status, i.name, i.type
            FROM threads t JOIN items i ON i.id = t.item_id
-           WHERE i.finder_hash = ?
+           WHERE """ + where_sql + """
            ORDER BY t.created_at DESC""",
-        (fh,),
+        params,
     ).fetchall()
     out = []
     for r in rows:
@@ -816,7 +820,32 @@ def h_my_threads(query, body, headers):
             "claimant_nick": r["claimant_nick"],
             "created_at": r["created_at"],
         })
-    return {"threads": out}
+    return out
+
+
+def h_my_threads(query, body, headers):
+    """Чаты нашедшего. X-Finder-Token — один токен или список через запятую
+    (чтобы показывать отклики по всем карточкам браузера, а не только первой)."""
+    fh_list = _tokens_to_hashes(headers.get("x-finder-token", ""))
+    if not fh_list:
+        raise HttpError(401, "Требуется токен нашедшего")
+    c = db_conn()
+    ph = ",".join("?" * len(fh_list))
+    return {"threads": _threads_rows(c, f"i.finder_hash IN ({ph})", fh_list)}
+
+
+def h_my_claim_threads(query, body, headers):
+    """Мои чаты как заявителя (потерявшего вещь).
+    ?t=t1,t2,... или X-Claim-Token — список токенов чатов через запятую.
+    Токены хранятся в браузере (storage.js claim_threads), поэтому список
+    передаёт клиент; на сервере чаты находятся по claimant_hash."""
+    raw = _qstr(query, "t") or headers.get("x-claim-token", "")
+    hashes = _tokens_to_hashes(raw)
+    if not hashes:
+        raise HttpError(401, "Требуется токен чата")
+    c = db_conn()
+    ph = ",".join("?" * len(hashes))
+    return {"threads": _threads_rows(c, f"t.claimant_hash IN ({ph})", hashes)}
 
 
 def h_sub_create(query, body, headers):
@@ -906,6 +935,7 @@ ROUTES = [
     ("POST",   r"^/api/items/(?P<id>\d+)/return$",      h_item_return),
     ("POST",   r"^/api/items/(?P<id>\d+)/claim$",       h_item_claim),
     ("GET",    r"^/api/my-threads$",                    h_my_threads),
+    ("GET",    r"^/api/my-claim-threads$",              h_my_claim_threads),
     ("GET",    r"^/api/threads/(?P<id>\d+)/messages$",  h_thread_messages),
     ("POST",   r"^/api/threads/(?P<id>\d+)/messages$",  h_thread_send),
     ("POST",   r"^/api/threads/(?P<id>\d+)/return$",    h_thread_return),

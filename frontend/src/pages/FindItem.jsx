@@ -541,16 +541,19 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
           )}
 
           <Field label="Корпус / место *" required>
-            <select
+            <input
+              type="text"
               value={form.location}
               onChange={(e) => update('location', e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-            >
-              <option value="">Выберите место</option>
+              list="locations-datalist"
+              placeholder="Выберите из списка или введите свободно"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+            />
+            <datalist id="locations-datalist">
               {(meta?.buildings || []).map((b) => (
-                <option key={b} value={b}>{b}</option>
+                <option key={b} value={b} />
               ))}
-            </select>
+            </datalist>
           </Field>
 
           <Field label="Комната / номер">

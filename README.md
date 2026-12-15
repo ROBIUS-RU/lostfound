@@ -7,7 +7,7 @@
 
 <div align="center">
 
-[![Демо](https://img.shields.io/badge/demo-live-059669?style=flat-square&logo=googlechrome&logoColor=white)](https://poterya.duckdns.org)
+[![Демо](https://img.shields.io/badge/demo-live-059669?style=flat-square&logo=googlechrome&logoColor=white)](https://poterya.robius.ru)
 [![React 19](https://img.shields.io/badge/React-19-0f172a?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![Vite 6](https://img.shields.io/badge/Vite-6-0f172a?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
 [![Tailwind 4](https://img.shields.io/badge/Tailwind-4-0f172a?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
@@ -19,7 +19,7 @@
 **Campus Lost & Found** — бюро находок вуза без аккаунтов, паролей и регистрации.
 Нашёл вещь → сфотографировал → владелец увидел её в ленте и написал в анонимный чат.
 
-> **Живой сервис:** [poterya.duckdns.org](https://poterya.duckdns.org)<br>
+> **Живой сервис:** [poterya.robius.ru](https://poterya.robius.ru)<br>
 > **Проект лаборатории:** [ROBIUS IT](https://github.com/ROBIUS-RU)
 
 ## Скриншоты
@@ -151,14 +151,14 @@ npm run build   # результат в frontend/dist
 
 ## Статус
 
-- ✅ Живой сервис: [poterya.duckdns.org](https://poterya.duckdns.org)
+- ✅ Живой сервис: [poterya.robius.ru](https://poterya.robius.ru)
 - ✅ Публикация, поиск, чат, возврат и подписки
 - 🧪 AI-анализ фото — детерминированный мок (Vision API недоступны в сети)
 - 🗄️ Хранение — SQLite + файлы; горизонтального масштабирования пока нет
 
 ## Контакты
 
-- 🌐 Демо: [poterya.duckdns.org](https://poterya.duckdns.org)
+- 🌐 Демо: [poterya.robius.ru](https://poterya.robius.ru)
 - 🐙 Issues: [github.com/ROBIUS-RU/lostfound/issues](https://github.com/ROBIUS-RU/lostfound/issues)
 - 🏢 Организация: [ROBIUS IT](https://github.com/ROBIUS-RU)
 

@@ -19,6 +19,7 @@ import { api } from '../api'
 import {
   getFinderToken,
   saveThreadToken,
+  saveClaimThread,
   getClaimantNick,
   setClaimantNick,
 } from '../utils/storage'
@@ -72,6 +73,9 @@ export default function ItemDetail({ meta }) {
       const res = await api.claimItem(id, nickname.trim() || 'Аноним')
       setClaimantNick(nickname.trim())
       saveThreadToken(res.thread_id, res.thread_token)
+      // Сохраняем пару (thread_id, token) — чтобы чат был виден в «Моих»
+      // и после перезакрытия сайта.
+      saveClaimThread(res.thread_id, res.thread_token)
       toast('Заявка отправлена! Открываю чат.', 'success')
       navigate(`/chat/${res.thread_id}`)
     } catch (e) {
