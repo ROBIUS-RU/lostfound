@@ -1,0 +1,14 @@
+# Бюро находок вуза — <domain>
+# Публичная точка входа: edge терминирует TLS и выпускает
+# Let's Encrypt-сертификат. Проксирует на app-хост, который отдаёт сайт
+# через internal-сертификат — поэтому tls_insecure_skip_verify.
+# Строгий вариант: заменить на tls_trusted_ca_certs с корневым CA.
+<domain> {
+	reverse_proxy https://<app-host> {
+		header_up Host {host}
+		transport http {
+			tls_server_name <domain>
+			tls_insecure_skip_verify
+		}
+	}
+}

@@ -1,10 +1,9 @@
-# Бюро находок вуза — poterya.duckdns.org
-# 08.12.2026: статика SPA на /srv/lostfound/site, API и фото на backend
+# Бюро находок вуза — <domain>
+# App-хост: статика SPA в /srv/lostfound/site, API и фото — на backend
 # (lostfound.service, 127.0.0.1:8100, слушает только loopback).
-# TLS — internal: ACME-валидация до .164 не доходит (VLAN10 закрыт снаружи),
-# реальный сертификат выпускает ops-01 (точка входа, VLAN20) и проксирует
-# сюда по HTTPS с SNI=poterya.duckdns.org.
-poterya.duckdns.org {
+# TLS — internal: сертификат для этого хоста выпускает edge и проксирует
+# сюда по HTTPS с SNI=<domain>.
+<domain> {
 	tls internal
 
 	root * /srv/lostfound/site

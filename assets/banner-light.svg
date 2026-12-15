@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">Campus Lost &amp; Found — Бюро находок вуза</title>
+  <desc id="desc">Нашёл, сфотографировал, вернул. Анонимный сервис потерянных вещей.</desc>
+  <defs>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="photo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#10b981"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0v40" fill="none" stroke="#e2e8f0" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-30%" y="-30%" width="170%" height="180%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#0f172a" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="320" rx="24" fill="#f8fafc"/>
+  <rect width="1280" height="320" rx="24" fill="url(#grid)" opacity="0.55"/>
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="23.5" fill="none" stroke="#e2e8f0"/>
+
+  <!-- item card -->
+  <g transform="rotate(-5 1035 160)" filter="url(#shadow)">
+    <rect x="930" y="78" width="210" height="164" rx="20" fill="#ffffff"/>
+    <rect x="948" y="96" width="118" height="84" rx="12" fill="url(#photo)"/>
+    <path d="M962 160l22-24 16 16 12-12 22 20v4a8 8 0 0 1-8 8h-56a8 8 0 0 1-8-8z" fill="#ffffff" opacity="0.9"/>
+    <circle cx="1037" cy="116" r="9" fill="#ffffff" opacity="0.9"/>
+    <rect x="1080" y="100" width="42" height="9" rx="4.5" fill="#cbd5e1"/>
+    <rect x="1080" y="118" width="30" height="9" rx="4.5" fill="#e2e8f0"/>
+    <rect x="948" y="198" width="112" height="10" rx="5" fill="#e2e8f0"/>
+    <rect x="948" y="216" width="74" height="10" rx="5" fill="#eef2f7"/>
+    <circle cx="1108" cy="214" r="14" fill="#ecfdf5"/>
+    <path d="M1102 214l4 4 8-9" fill="none" stroke="#059669" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- tag -->
+  <g transform="rotate(14 1162 116)" filter="url(#shadow)">
+    <path d="M1130 92h42a10 10 0 0 1 10 10v30a10 10 0 0 1-3 7l-20 20a10 10 0 0 1-14 0l-25-25a10 10 0 0 1-3-7V102a10 10 0 0 1 10-10z" fill="#059669"/>
+    <circle cx="1150" cy="112" r="6" fill="#ecfdf5"/>
+  </g>
+
+  <!-- magnifier -->
+  <g>
+    <circle cx="1148" cy="222" r="42" fill="#ffffff" fill-opacity="0.55" stroke="url(#accent)" stroke-width="9"/>
+    <path d="M1178 252l28 28" stroke="#4f46e5" stroke-width="11" stroke-linecap="round"/>
+    <path d="M1128 206a28 28 0 0 1 30-8" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+  </g>
+
+  <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="80" y="92" font-size="14" font-weight="700" letter-spacing="4" fill="#4f46e5">ROBIUS IT · CAMPUS PROJECT</text>
+    <text x="78" y="160" font-size="54" font-weight="800" letter-spacing="-1.5" fill="#0f172a">Campus <tspan fill="url(#accent)">Lost &amp; Found</tspan></text>
+    <text x="80" y="204" font-size="28" fill="#334155">Бюро находок вуза</text>
+    <g font-size="17" font-weight="600" letter-spacing="0.2">
+      <circle cx="84" cy="244" r="5" fill="#4f46e5"/>
+      <text x="100" y="250" fill="#475569">Нашёл · Сфотографировал · Вернул</text>
+    </g>
+  </g>
+</svg>

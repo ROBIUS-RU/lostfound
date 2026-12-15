@@ -1,193 +1,165 @@
-# Бюро находок вуза — Campus Lost & Found
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ROBIUS-RU/lostfound/main/assets/banner-dark.svg">
+    <img src="https://raw.githubusercontent.com/ROBIUS-RU/lostfound/main/assets/banner-light.svg" alt="Campus Lost & Found — бюро находок вуза" width="100%">
+  </picture>
+</div>
 
-Веб-приложение для публикации и возврата потерянных вещей в вузе.
-Анонимная модель (без аккаунтов): нашедший хранит токен своей находки,
-потерявший — токен чата; всё живёт только в браузере пользователя.
+<div align="center">
 
-**Публичный адрес:** https://poterya.duckdns.org
-**Репозиторий:** https://github.com/ROBIUS-RU/lostfound
+[![Демо](https://img.shields.io/badge/demo-live-059669?style=flat-square&logo=googlechrome&logoColor=white)](https://poterya.duckdns.org)
+[![React 19](https://img.shields.io/badge/React-19-0f172a?style=flat-square&logo=react&logoColor=white)](https://react.dev)
+[![Vite 6](https://img.shields.io/badge/Vite-6-0f172a?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
+[![Tailwind 4](https://img.shields.io/badge/Tailwind-4-0f172a?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-0f172a?style=flat-square&logo=python&logoColor=white)](https://www.python.org)
+[![SQLite](https://img.shields.io/badge/SQLite-0f172a?style=flat-square&logo=sqlite&logoColor=white)](https://sqlite.org)
 
----
+</div>
 
-## Архитектура развёртывания
+**Campus Lost & Found** — бюро находок вуза без аккаунтов, паролей и регистрации.
+Нашёл вещь → сфотографировал → владелец увидел её в ленте и написал в анонимный чат.
 
-Сайт развёрнут в домашней лаборатории (см. `vlan-migration-plan.md`, `LAB-PLAN.md`).
-Ключевое ограничение сети: **ops-01 — единственная публичная точка входа**
-(WAN-DNAT 80/443 → VIP `192.168.20.200`), и до `.164` (VLAN10) снаружи не достучаться.
+> **Живой сервис:** [poterya.duckdns.org](https://poterya.duckdns.org)<br>
+> **Проект лаборатории:** [ROBIUS IT](https://github.com/ROBIUS-RU)
 
-```
-Клиент (интернет)
-   │  HTTPS 443 → WAN 62.217.190.215 (DNAT)
-   ▼
-ops-01 (.20.187 / VIP .20.200, VLAN20)  ← терминирует TLS, выпускает Let's Encrypt
-   │  reverse_proxy https://192.168.1.164
-   │  (SNI=poterya.duckdns.org, tls_insecure_skip_verify)
-   ▼
-.164 vainbladeserv (VLAN10)  ← Caddy MAIN, отдаёт poterya через tls internal
-   ├── статика SPA  /srv/lostfound/site
-   └── reverse_proxy /api/* и /uploads/* → 127.0.0.1:8100
-        └── lostfound.service (Python stdlib backend)
-```
+## Скриншоты
 
-**Почему так:**
-- Сертификат для `poterya.duckdns.org` выпускает **только ops-01**: ACME-валидация
-  до `.164` не доходит (VLAN10 закрыт снаружи) — прошлая попытка на `.164` провалилась.
-- `.164` отдаёт poterya через `tls internal` (без ACME), а ops-01 проксирует к нему
-  по HTTPS с `tls_insecure_skip_verify` (internal-CA не в доверенных у ops-01).
-- Backend слушает **только `127.0.0.1:8100`** — наружу не торчит, доступ только
-  через Caddy.
+| Лента | Карточка находки | Публикация |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/feed.webp" width="240" alt="Лента находок"> | <img src="docs/screenshots/item.webp" width="240" alt="Карточка находки"> | <img src="docs/screenshots/find.webp" width="240" alt="Мастер публикации"> |
+| Находки и потери в одной ленте | Приметы, место и кнопка «Это моё!» | Фото → описание → место |
 
----
+## Почему без аккаунтов
 
-## Состав
+| Принцип | Что это даёт |
+| :--- | :--- |
+| **🔒 Анонимно** | Никаких профилей, телефонов и email. Нашедший получает токен карточки, потерявший — токен чата; оба живут только в браузере. |
+| **⚡ Быстро** | Фото сжимается на клиенте, автозаполнение подсказывает категорию и цвет, публикация занимает три шага. |
+| **🎯 Точно** | Фильтры по корпусу, категории, цвету и дате. Скрытые приметы видит только автор карточки. |
+| **📱 С телефона** | Mobile-first: камера и галерея, нижняя навигация, безопасные отступы, крупные кнопки. |
 
-| Компонент | Описание | Где живёт |
-|-----------|----------|-----------|
-| `backend/server.py` | REST API + SQLite + мок-AI, чистый stdlib (Python 3.8+) | `.164:/srv/lostfound/server.py` |
-| `frontend/` | React 19 + Vite 6 + Tailwind 4 + Lucide, mobile-first | собирается в `dist` |
-| `frontend/dist/` | статика SPA | `.164:/srv/lostfound/site/` |
-| `deploy/lostfound.service` | systemd-юнит backend | `.164:/etc/systemd/system/` |
-| `deploy/caddy-poterya-164.txt` | блок Caddy для `.164` | в `/etc/caddy/Caddyfile` |
-| `deploy/caddy-poterya-ops01.txt` | блок Caddy для ops-01 | в `/etc/caddy/Caddyfile` |
+## Как это работает
 
-### Backend (`server.py`)
-- **Стек:** только стандартная библиотека Python (на `.164` PyPI недоступен).
-- **БД:** SQLite в `/srv/lostfound/data/` (таблицы `items`, `threads`, `messages`, `subs`).
-- **Фото:** фронт сжимает через canvas до JPEG перед загрузкой (решает HEIC на iPhone);
-  backend принимает сырой body (без multipart), лимит 20 МБ.
-- **Мок-AI:** реальные Vision API недоступны в сети, поэтому `/api/ai/analyze`
-  детерминированно выводит теги (категория/цвет/бренд/примета) из хеша фото.
-- **Переменные окружения:** `LF_DATA` (каталог данных), `LF_PORT` (порт, по умолчанию 8100).
+1. **Нашёл вещь.** Сфотографировал, добавил категорию, цвет и место — опубликовал карточку за пару минут.
+2. **Потерял вещь.** Открыл ленту или поиск, выбрал фильтры и нажал «Это моё!» — открылся анонимный чат с нашедшим.
+3. **Вернули.** Связались в чате, проверили вещь по примете и отметили возврат. Карточка уходит из активной ленты.
 
-### API-эндпоинты
-```
-GET  /api/meta                                   справочники (категории/цвета/корпуса/хранение)
-POST /api/upload                                 загрузка фото (сырое тело, Content-Type: image/*)
-POST /api/ai/analyze  {photo}                    мок-анализ фото
-POST /api/items                                  создать пост (type: found|lost) → {id, finder_token, item}
-GET  /api/items                                  лента (фильтры: type/category/color/building/period/q/page)
-GET  /api/items/:id                              детали (X-Finder-Token → видно скрытые приметы)
-POST /api/items/:id/return                       отметить возврат (X-Finder-Token)
-POST /api/items/:id/claim  {nickname}           «Это моё!» → {thread_id, thread_token}
-GET  /api/my-threads                             чаты нашедшего (X-Finder-Token)
-GET  /api/threads/:id/messages?t=                сообщения чата (t= или X-Finder-Token/X-Thread-Token)
-POST /api/threads/:id/messages {body}            отправить сообщение
-POST /api/threads/:id/return?t=                  закрыть чат возвратом (нашедший)
-POST /api/subscriptions  {filters}               подписка на уведомления → {token}
-GET  /api/subscriptions/:token/matches           новые находки по подписке
-DELETE /api/subscriptions/:token                 отменить подписку
-GET  /uploads/:file                              отдача фото
+> **Проверка по примете.** В карточке есть публичное описание и скрытая примета. Скрытую часть видит только автор — по ней он убеждается, что вещь забирает настоящий владелец.
+
+## Возможности
+
+| Раздел | Что умеет |
+| :--- | :--- |
+| **Лента** | Вкладки «Все / Находки / Потери», фильтры по категории, цвету, корпусу и периоду, подгрузка страниц. |
+| **Поиск** | Текстовый поиск по названию и описанию + те же фильтры, что в ленте. |
+| **Мастер** | «Я нашёл / Я потерял»: фото, автозаполнение, место, тип хранения. Для потерь — без лишних полей. |
+| **Карточка** | Фото, публичные приметы, скрытая примета для автора, место и способ хранения, кнопка «Это моё!». |
+| **Чат** | Анонимный диалог без регистрации; ролевые подсказки для нашедшего и потерявшего. |
+| **Подписки** | Новые находки по выбранным фильтрам; токен подписки хранится в браузере. |
+| **Мои** | Свои находки и потери, отклики и управление карточками. |
+
+## Архитектура
+
+```mermaid
+flowchart LR
+    U["Браузер<br/>React SPA"] -->|HTTPS| E["Edge<br/>TLS · reverse proxy"]
+    E --> A["App-хост<br/>Caddy"]
+    A -->|"/api, /uploads"| P["Python backend<br/>stdlib · SQLite"]
+    A -->|"статика"| S["frontend/dist"]
+    P --> D[("SQLite<br/>+ uploads")]
 ```
 
-### Frontend (страницы)
-- **Лента (`/`)** — посты с вкладками «Все / Находки / Потери» и фильтрами (категория/цвет/корпус/период).
-- **Поиск (`/search`)** — умный поиск «Потерявший» + подписка на уведомления.
-- **Мастер (`/find`)** — 3 шага: фото → автозаполнение (мок-AI) → место и куда сдана. Переключатель «Я нашёл / Я потерял».
-- **Потеря (`/lost`)** — тот же мастер, но сразу в режиме «потерял»: фото необязательно, поля хранения скрыты.
-- **Детали (`/item/:id`)** — кнопка «Это моё!» (находка) или «Я это нашёл!» (потеря) → анонимный чат.
-- **Чат (`/chat/:id`)** — анонимный диалог; ролевая подсказка о проверке.
-- **Мои (`/me`)** — мои находки/потери и отклики на них.
+- **Frontend** — SPA на React 19, собирается Vite 6 в статику.
+- **Backend** — Python 3.8+ на стандартной библиотеке, без внешних зависимостей.
+- **Хранение** — SQLite и файлы фото; никаких внешних БД и очередей.
+- **Деплой** — systemd + Caddy: edge терминирует TLS, app отдаёт статику и проксирует API.
 
-Дизайн: светлая тема, mobile-first, индиго для поиска, изумрудный для находок, розовый для потерь.
+Подробнее: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · API: [docs/API.md](docs/API.md) · деплой: [docs/DEPLOY.md](docs/DEPLOY.md).
 
-### «Я потерял X» — полные посты
-Потерявший публикует полноценный пост о своей вещи (зеркально «находке»):
-- в БД у `items` есть колонка `type` (`'found'` | `'lost'`, по умолчанию `'found'`;
-  миграция — `ALTER TABLE` в `init_db`);
-- автор поста хранит токен в `finder_hash` (для «потери» это токен **потерявшего** —
-  колонка переиспользована, чтобы не усложнять схему);
-- нашедший видит вкладку «Потери» в ленте и откликается кнопкой «Я это нашёл!»;
-- дальше тот же анонимный чат, но подсказки меняются: потерявший просит нашедшего
-  описать вещь (содержимое, приметы), нашедший описывает её владельцу;
-- автор помечает пост как «вернулся»: у находки — «возвращена владельцу»,
-  у потери — «вещь вернулась ко мне»;
-- подписки уведомляют только о новых **находках** (`type='found'` в `h_sub_matches`).
+## Стек
 
-### Мультивыбор цветов
-Цвет вещи может быть **несколькими** (например «чёрный,белый» для полосатого шарфа):
-- хранится в БД строкой через запятую в поле `color`;
-- при публикации и в фильтрах (лента/поиск) цвет выбирается чипами (можно несколько);
-- фильтр «несколько цветов» = логика ИЛИ: находка подходит, если её цвета пересекаются
-  с выбранными (точное совпадение целого цвета, без ложных подстрок — см. `_color_filter_sql`).
+| Слой | Технологии |
+| :--- | :--- |
+| Frontend | React 19, Vite 6, Tailwind CSS 4, React Router 7, Lucide |
+| Backend | Python 3.8+, `http.server`, SQLite, стандартная библиотека |
+| Инфраструктура | Caddy, systemd, Let's Encrypt, Linux |
+| Хранение | SQLite + файлы в `uploads/` |
 
-### Ролевая подсказка в чате
-Каждый участник чата видит **разный** текст подсказки (отдаётся полем `hint`
-в ответе `/api/threads/:id/messages`). Подсказки зависят от типа поста и роли
-(`THREAD_HINT_FINDER` / `THREAD_HINT_CLAIMANT` / `THREAD_HINT_LOST_POSTER` /
-`THREAD_HINT_LOST_CLAIMANT` в `server.py`):
-- находка: нашедший проверяет заявителя по скрытой примете; заявитель — что его проверят;
-- потеря: потерявший просит нашедшего описать вещь; нашедший — что владелец его проверит.
+## Структура
 
-### Загрузка фото
-В `<input type="file">` **нет** атрибута `capture` — пользователь сам выбирает камеру
-или галерею. `capture="environment"` принудительно открывал камеру и блокировал выбор
-файла из галереи (баг на мобильных).
-
----
-
-## Деплой / пересборка
-
-### Backend на `.164`
-```bash
-# доступ: ssh -i ~/.ssh/gpu01_laptop2 root@192.168.1.164
-scp backend/server.py root@192.168.1.164:/srv/lostfound/server.py
-ssh -i ~/.ssh/gpu01_laptop2 root@192.168.1.164 '
-  python3 -m py_compile /srv/lostfound/server.py &&
-  systemctl restart lostfound'
+```text
+backend/server.py     REST API, SQLite, загрузка фото, мок-AI
+frontend/src/         SPA: страницы, компоненты, API-клиент
+frontend/dist/        собранная статика (в git не коммитится)
+deploy/               systemd-юнит и блоки Caddy
+docs/                 архитектура, API, деплой
+assets/               баннеры для README
 ```
 
-### Frontend (сборка на gpu-01, где есть node:24 + npm-registry)
-```bash
-# 1. упаковать исходники и занести на gpu-01
-tar czf /tmp/lf-src.tar.gz frontend --exclude=node_modules --exclude=dist
-scp -i ~/.ssh/gpu01_laptop2 /tmp/lf-src.tar.gz root@192.168.11.192:/tmp/
+## Быстрый старт
 
-# 2. собрать в контейнере node:24
-ssh -i ~/.ssh/gpu01_laptop2 root@192.168.11.192 '
-  rm -rf /root/lostfound-frontend && mkdir -p /root/lostfound-frontend &&
-  cd /root/lostfound-frontend && tar xzf /tmp/lf-src.tar.gz --strip-components=1 &&
-  docker run --rm -v /root/lostfound-frontend:/app -w /app node:24 npm install --no-audit --no-fund &&
-  docker run --rm -v /root/lostfound-frontend:/app -w /app node:24 npm run build'
-
-# 3. забрать dist и доставить на .164 (relay через локальную машину,
-#    т.к. gpu-01 и .164 не видят друг друга по SSH)
-ssh -i ~/.ssh/gpu01_laptop2 root@192.168.11.192 'cd /root/lostfound-frontend && tar czf /tmp/lf-dist.tar.gz -C dist .'
-scp -i ~/.ssh/gpu01_laptop2 root@192.168.11.192:/tmp/lf-dist.tar.gz /tmp/lf-dist.tar.gz
-scp -i ~/.ssh/gpu01_laptop2 /tmp/lf-dist.tar.gz root@192.168.1.164:/tmp/lf-dist.tar.gz
-ssh -i ~/.ssh/gpu01_laptop2 root@192.168.1.164 'cd /srv/lostfound/site && tar xzf /tmp/lf-dist.tar.gz && rm /tmp/lf-dist.tar.gz'
-```
-
-### Caddy
-На `.164` и ops-01 `systemctl reload` не работает (admin off) — только **restart**.
-Перед правкой делать бэкап `Caddyfile`, затем `caddy validate` и `systemctl restart caddy`.
-
-Кэш-заголовки в блоке poterya на `.164`:
-- `/assets/*` (JS/CSS с хешем контента в имени) → `Cache-Control: public, max-age=31536000, immutable`.
-- всё остальное (в т.ч. `index.html`) → `Cache-Control: no-cache` — SPA-оболочка
-  всегда ревалидируется, чтобы клиент не сидел на старом бандле после деплоя.
+Нужны Python 3.8+ и Node.js 20+.
 
 ```bash
-# .164: блок poterya.duckdns.org (tls internal + reverse_proxy на 8100)
-# ops-01: ssh -i ~/.ssh/gpu01_laptop2 root@192.168.20.200
-#         блок poterya.duckdns.org (reverse_proxy https://192.168.1.164 + skip_verify)
+# 1. backend: слушает 127.0.0.1:8100, данные — в ./data
+LF_DATA=./data LF_PORT=8100 python3 backend/server.py
+
+# 2. frontend: dev-сервер на http://localhost:5173
+cd frontend
+npm install
+npm run dev
 ```
 
----
+Vite проксирует `/api` и `/uploads` на `127.0.0.1:8100` — backend и фронт можно запускать отдельно.
 
-## Проверка после деплоя
+Сборка для продакшена:
+
 ```bash
-B=https://poterya.duckdns.org
-curl -s -o /dev/null -w "%{http_code} verify=%{ssl_verify_result}\n" $B/   # 200 verify=0
-curl -s $B/api/meta | head -c 80                                            # JSON справочников
-curl -s -o /dev/null -w "%{http_code}\n" $B/item/1                           # SPA-fallback 200
+cd frontend
+npm run build   # результат в frontend/dist
 ```
-Полный E2E (upload → create → claim → чат → return) проверен через публичный домен.
 
----
+## API
 
-## Заметки
-- Токены (`finder_token`, `thread_token`, токен подписки) — секреты, отдаются один раз
-  и хранятся в `localStorage` клиента; на сервере хранится только их SHA-256.
-- Тестовые данные в проде очищены (БД и uploads пусты на момент деплоя 08.12.2026).
-- Реальный AI по фото не подключён (Vision API недоступны в сети) — используется
-  мок-логика; при появлении доступа можно заменить `analyze_photo()` в `server.py`.
+| Метод | Путь | Назначение |
+| :--- | :--- | :--- |
+| `GET` | `/api/meta` | Справочники: категории, цвета, корпуса, типы хранения |
+| `POST` | `/api/upload` | Загрузка фото (сырое тело, `image/jpeg`, `image/png`, `image/webp`, до 20 МБ) |
+| `POST` | `/api/ai/analyze` | Локальный мок-анализ фото |
+| `GET` | `/api/items` | Лента с фильтрами и пагинацией |
+| `POST` | `/api/items` | Создать находку или потерю |
+| `GET` | `/api/items/:id` | Карточка; со скрытой приметой — по токену автора |
+| `POST` | `/api/items/:id/claim` | «Это моё!» → анонимный чат |
+| `GET/POST` | `/api/threads/:id/messages` | Сообщения чата |
+| `POST` | `/api/subscriptions` | Подписка на новые находки |
+
+Полный справочник с заголовками и примерами — [docs/API.md](docs/API.md).
+
+## Безопасность и приватность
+
+- **Нет аккаунтов.** Пользователь не сдаёт телефон, email или соцсети.
+- **Токены вместо паролей.** Сервер хранит только SHA-256 от токенов; сами токены остаются в `localStorage` браузера.
+- **Фото не уходят в облака.** Мок-AI работает локально; реальные Vision API не подключены.
+- **Ограничения загрузки.** Только JPEG/PNG/WebP, до 20 МБ; файлы отдаются с безопасным именем.
+- **Backend не смотрит в интернет.** Слушает loopback, наружу выставлен только reverse proxy с TLS.
+
+## Деплой
+
+Коротко: systemd-юнит для backend, Caddy — статика SPA и reverse proxy на `/api` и `/uploads`, TLS на edge.
+
+Полная инструкция с командами и плейсхолдерами — [docs/DEPLOY.md](docs/DEPLOY.md). Внутренние адреса в документации заменены на `<domain>`, `<edge-host>`, `<app-host>` и `<build-host>`.
+
+## Статус
+
+- ✅ Живой сервис: [poterya.duckdns.org](https://poterya.duckdns.org)
+- ✅ Публикация, поиск, чат, возврат и подписки
+- 🧪 AI-анализ фото — детерминированный мок (Vision API недоступны в сети)
+- 🗄️ Хранение — SQLite + файлы; горизонтального масштабирования пока нет
+
+## Контакты
+
+- 🌐 Демо: [poterya.duckdns.org](https://poterya.duckdns.org)
+- 🐙 Issues: [github.com/ROBIUS-RU/lostfound/issues](https://github.com/ROBIUS-RU/lostfound/issues)
+- 🏢 Организация: [ROBIUS IT](https://github.com/ROBIUS-RU)
+
+<div align="center"><sub>Сделано в лаборатории ROBIUS IT · 2026</sub></div>
