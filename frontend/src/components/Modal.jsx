@@ -1,17 +1,43 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
 export default function Modal({ open, onClose, title, children, footer }) {
+  const panelRef = useRef(null)
+
   useEffect(() => {
     if (!open) return
+    const prevFocus = document.activeElement
+    const panel = panelRef.current
+    const focusables = panel
+      ? panel.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        )
+      : []
+    // Фокус внутрь диалога, чтобы Tab не уходил на фон
+    if (focusables.length) focusables[0].focus()
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose?.()
+      if (e.key === 'Escape') {
+        onClose?.()
+        return
+      }
+      if (e.key !== 'Tab' || focusables.length === 0) return
+      const list = Array.from(focusables)
+      const first = list[0]
+      const last = list[list.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
+      if (prevFocus && prevFocus.focus) prevFocus.focus()
     }
   }, [open, onClose])
 
@@ -26,6 +52,7 @@ export default function Modal({ open, onClose, title, children, footer }) {
       onClick={onClose}
     >
       <div
+        ref={panelRef}
         className="animate-toast-in w-full max-w-lg rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >

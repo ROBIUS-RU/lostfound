@@ -40,9 +40,12 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Feed meta={meta} />} />
           <Route path="/search" element={<Search meta={meta} />} />
-          <Route path="/find" element={<FindItem meta={meta} />} />
-          <Route path="/lost" element={<FindItem meta={meta} initialType="lost" />} />
-          <Route path="/item/:id" element={<ItemDetail meta={meta} />} />
+          {/* key различает /find и /lost: без него при переходе между
+               маршрутами компонент не пересоздаётся и внутреннее состояние
+               (выбранный тип, шаг) сохраняется между визитами */}
+          <Route path="/find" element={<FindItem key="find" meta={meta} />} />
+          <Route path="/lost" element={<FindItem key="lost" meta={meta} initialType="lost" />} />
+          <Route path="/item/:id" element={<ItemDetail />} />
           <Route path="/edit/:id" element={<EditItemPage meta={meta} />} />
           <Route path="/chat/:id" element={<Chat meta={meta} />} />
           <Route path="/me" element={<MyItems meta={meta} />} />

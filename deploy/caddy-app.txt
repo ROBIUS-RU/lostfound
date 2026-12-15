@@ -9,6 +9,14 @@ poterya.robius.ru, poterya.duckdns.org {
 	root * /srv/lostfound/site
 	encode zstd gzip
 
+	# Security-заголовки (как у robius.ru)
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
 	# API и загрузки фото -> backend.
 	# ВАЖНО: используем handle (не handle_path), чтобы сохранить полный путь
 	# /api/... и /uploads/... — backend ожидает их целиком (его роутер

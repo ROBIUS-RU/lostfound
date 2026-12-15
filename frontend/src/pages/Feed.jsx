@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { SlidersHorizontal, RotateCcw, Loader2, PackageSearch } from 'lucide-react'
+import { SlidersHorizontal, Loader2 } from 'lucide-react'
 import ItemCard from '../components/ItemCard'
 import EmptyState from '../components/EmptyState'
 import Modal from '../components/Modal'
@@ -39,8 +39,13 @@ export default function Feed({ meta }) {
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
 
+  // Защита от гонок: при быстрой смене фильтров ответ старого запроса
+  // не должен перезаписывать/дописывать список от нового
+  const reqSeq = useRef(0)
+
   const fetchItems = useCallback(
     async (pageNum = 1) => {
+      const seq = ++reqSeq.current
       setLoading(true)
       setError(null)
       try {
@@ -53,13 +58,14 @@ export default function Feed({ meta }) {
           page: pageNum,
           page_size: 20,
         })
+        if (seq !== reqSeq.current) return
         setItems((prev) => (pageNum === 1 ? data.items : [...prev, ...data.items]))
         setTotal(data.total)
         setPage(pageNum)
       } catch (e) {
-        setError(e.message)
+        if (seq === reqSeq.current) setError(e.message)
       } finally {
-        setLoading(false)
+        if (seq === reqSeq.current) setLoading(false)
       }
     },
     [filters, typeTab],

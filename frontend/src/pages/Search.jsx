@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Search as SearchIcon,
   Loader2,
@@ -6,9 +6,11 @@ import {
   BellOff,
   X,
   Check,
+  SlidersHorizontal,
 } from 'lucide-react'
 import ItemCard from '../components/ItemCard'
 import EmptyState from '../components/EmptyState'
+import Modal from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { api } from '../api'
 import {
@@ -27,16 +29,21 @@ export default function Search({ meta }) {
     building: '',
   })
   const [results, setResults] = useState([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
   const [searched, setSearched] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
+  // Защита от гонок: при быстрой смене запроса ответ старого не применяем
+  const reqSeq = useRef(0)
 
   // Подписка
   const [subToken, setSubToken] = useState(getSubToken())
   const [subMatches, setSubMatches] = useState([])
   const [checkingSub, setCheckingSub] = useState(false)
 
-  const doSearch = useCallback(async () => {
+  const doSearch = useCallback(async (pageNum = 1, append = false) => {
+    const seq = ++reqSeq.current
     setLoading(true)
     try {
       const data = await api.listItems({
@@ -44,14 +51,18 @@ export default function Search({ meta }) {
         category: filters.category,
         color: filters.color,
         building: filters.building,
+        page: pageNum,
         page_size: 50,
       })
-      setResults(data.items)
+      if (seq !== reqSeq.current) return // устаревший ответ — отбрасываем
+      setResults((prev) => (append ? [...prev, ...data.items] : data.items))
+      setTotal(data.total)
+      setPage(pageNum)
       setSearched(true)
     } catch (e) {
-      toast(e.message, 'error')
+      if (seq === reqSeq.current) toast(e.message, 'error')
     } finally {
-      setLoading(false)
+      if (seq === reqSeq.current) setLoading(false)
     }
   }, [query, filters, toast])
 
@@ -254,79 +265,47 @@ export default function Search({ meta }) {
           action={{ to: '/find', label: 'Я нашёл её сам' }}
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {results.map((item) => (
-            <ItemCard key={item.id} item={item} />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {results.map((item) => (
+              <ItemCard key={item.id} item={item} />
+            ))}
+          </div>
+
+          {results.length < total && !loading && (
+            <button
+              type="button"
+              onClick={() => doSearch(page + 1, true)}
+              className="mt-4 w-full rounded-full border border-slate-200 bg-white py-3 text-sm font-medium text-slate-600 transition hover:border-indigo-200 active:scale-95"
+            >
+              Показать ещё
+            </button>
+          )}
+        </>
       )}
 
-      {/* Модалка фильтров */}
+      {/* Модалка фильтров (общий Modal — с фокус-трапом и Escape) */}
       {meta && (
-        <FilterModal
+        <Modal
           open={showFilters}
           onClose={() => setShowFilters(false)}
-          meta={meta}
-          filters={filters}
-          setFilters={setFilters}
-        />
-      )}
-    </div>
-  )
-}
-
-function Chip({ label, onRemove }) {
-  return (
-    <span className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white">
-      {label}
-      <button
-        type="button"
-        onClick={onRemove}
-        className="rounded-full p-0.5 transition hover:bg-indigo-500"
-        aria-label={`Убрать ${label}`}
-      >
-        <X size={13} />
-      </button>
-    </span>
-  )
-}
-
-function FilterModal({ open, onClose, meta, filters, setFilters }) {
-  // Цвет — мультивыбор (массив); остальные — одиночные (строка)
-  const groups = [
-    { label: 'Категория', key: 'category', options: meta.categories, multi: false },
-    { label: 'Цвет', key: 'color', options: meta.colors, multi: true },
-    { label: 'Корпус / место', key: 'building', options: meta.buildings, multi: false },
-  ]
-
-  return (
-    <div
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/40 transition-opacity sm:items-center sm:p-4 ${
-        open ? 'opacity-100' : 'pointer-events-none opacity-0'
-      }`}
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Фильтры поиска"
-    >
-      <div
-        className="w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl transition-transform sm:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">Фильтры</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100"
-            aria-label="Закрыть"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="max-h-[60vh] overflow-y-auto scroll-thin">
-          {groups.map((g) => (
+          title="Фильтры"
+          footer={
+            <button
+              type="button"
+              onClick={() => setShowFilters(false)}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 py-3 text-sm font-medium text-white transition hover:bg-indigo-700"
+            >
+              <Check size={16} />
+              Показать результаты
+            </button>
+          }
+        >
+          {[
+            { label: 'Категория', key: 'category', options: meta.categories || [], multi: false },
+            { label: 'Цвет', key: 'color', options: meta.colors || [], multi: true },
+            { label: 'Корпус / место', key: 'building', options: meta.buildings || [], multi: false },
+          ].map((g) => (
             <div key={g.label} className="mb-5">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 {g.label}
@@ -355,7 +334,7 @@ function FilterModal({ open, onClose, meta, filters, setFilters }) {
                       }
                       className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
                         active
-                          ? 'bg-indigo-600 text-white shadow-sm'
+                          ? 'bg-indigo-600 text-white'
                           : 'border border-slate-200 bg-white text-slate-600 hover:border-indigo-200'
                       }`}
                     >
@@ -366,17 +345,24 @@ function FilterModal({ open, onClose, meta, filters, setFilters }) {
               </div>
             </div>
           ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 py-3 text-sm font-medium text-white transition hover:bg-indigo-700"
-        >
-          <Check size={16} />
-          Показать результаты
-        </button>
-      </div>
+        </Modal>
+      )}
     </div>
+  )
+}
+
+function Chip({ label, onRemove }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white">
+      {label}
+      <button
+        type="button"
+        onClick={onRemove}
+        className="rounded-full p-0.5 transition hover:bg-indigo-500"
+        aria-label={`Убрать ${label}`}
+      >
+        <X size={13} />
+      </button>
+    </span>
   )
 }

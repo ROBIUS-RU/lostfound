@@ -33,6 +33,11 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
   const navigate = useNavigate()
   const toast = useToast()
   const fileRef = useRef(null)
+  // Защита от гонки параллельных загрузок: применяется только последний запрос
+  const uploadSeq = useRef(0)
+  // Превью создано через createObjectURL (blob:) — только его можно revoke;
+  // photo_url из карточки при редактировании revoke нельзя
+  const previewIsBlob = useRef(false)
 
   // Тип поста: «находка» или «потеря» («Я потерял X»)
   const [type, setType] = useState(initialType)
@@ -50,6 +55,9 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
   const [uploading, setUploading] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
   const [photoName, setPhotoName] = useState(null)
+  // В режиме редактирования: имя фото, загруженное с сервера.
+  // Нужно, чтобы удалить фото можно было (иначе бэкенд сохранял прежнее).
+  const [editPhoto, setEditPhoto] = useState(null)
 
   // Данные находки. color — массив (мультивыбор цветов вещи)
   const [form, setForm] = useState({
@@ -103,6 +111,7 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
         if (item.photo) {
           setPhotoName(item.photo)
           setPreview(item.photo_url)
+          setEditPhoto(item.photo)
         }
         setEditLoaded(true)
       })
@@ -119,6 +128,12 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
   // ---- Шаг 1: выбор и сжатие фото ----
   const handleFile = async (file) => {
     if (!file) return
+    // Сбрасываем value, иначе повторный выбор того же файла не сработает
+    // (onChange не вызывается, если значение не менялось)
+    if (fileRef.current) fileRef.current.value = ''
+    // Освобождаем старое blob-URL превью, если оно было
+    if (previewIsBlob.current && preview) URL.revokeObjectURL(preview)
+    previewIsBlob.current = true
     setPhotoFile(file)
     setPreview(URL.createObjectURL(file))
     setPhotoName(null)
@@ -128,14 +143,18 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
   }
 
   const uploadAndAnalyze = async (file) => {
+    const seq = ++uploadSeq.current
     setUploading(true)
     setAnalyzing(true)
     try {
       const { blob, type } = await compressImage(file)
+      if (seq !== uploadSeq.current) return // пришёл более новый файл — отбрасываем
       const up = await api.uploadPhoto(blob)
+      if (seq !== uploadSeq.current) return
       setPhotoName(up.file)
       // мок-AI
       const ai = await api.aiAnalyze(up.file)
+      if (seq !== uploadSeq.current) return
       setAiSuggestion(ai)
       // автозаполнение пустых полей (color — массив, подставляем один цвет от AI)
       setForm((f) => ({
@@ -147,15 +166,21 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
       }))
       toast('Фото загружено, подсказки готовы', 'success')
     } catch (e) {
-      toast(e.message, 'error')
-      setPhotoName(null)
+      if (seq === uploadSeq.current) {
+        toast(e.message, 'error')
+        setPhotoName(null)
+      }
     } finally {
-      setUploading(false)
-      setAnalyzing(false)
+      if (seq === uploadSeq.current) {
+        setUploading(false)
+        setAnalyzing(false)
+      }
     }
   }
 
   const removePhoto = () => {
+    if (previewIsBlob.current && preview) URL.revokeObjectURL(preview)
+    previewIsBlob.current = false
     setPhotoFile(null)
     setPreview(null)
     setPhotoName(null)
@@ -196,6 +221,9 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
       storage_type: isLost ? '' : form.storage_type,
       storage_place: isLost ? '' : form.storage_place,
       photo: photoName,
+      // В режиме редактирования: фото было на сервере, пользователь его
+      // удалил и нового не добавил — явно просим удалить и его
+      ...(isEdit && editPhoto && !photoName ? { remove_photo: true } : {}),
       finder_nick: form.finder_nick,
     }
     try {
@@ -351,7 +379,12 @@ export default function FindItem({ meta, initialType = 'found', editId = null })
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="flex w-full flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-slate-300 bg-white py-12 text-slate-400 transition hover:border-emerald-300 hover:text-emerald-500"
+              disabled={uploading}
+              className={`flex w-full flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-slate-300 bg-white py-12 text-slate-400 transition ${
+                uploading
+                  ? 'cursor-wait opacity-60'
+                  : 'hover:border-emerald-300 hover:text-emerald-500'
+              }`}
             >
               <ImagePlus size={40} strokeWidth={1.5} />
               <span className="text-sm font-medium">Добавить фото</span>

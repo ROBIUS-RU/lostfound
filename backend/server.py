@@ -35,6 +35,18 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024          # 20 МБ на фото
 ALLOWED_EXT = (".jpg", ".jpeg", ".png", ".webp")
 ALLOWED_MIME = ("image/jpeg", "image/png", "image/webp")
 
+# Rate limiting записывающих эндпоинтов: скользящее окно в час по IP.
+# Лимиты щедрые — сайт используется всем вузом, включая общий NAT.
+RATE_LIMITS = {
+    "items_create": (60, 3600),
+    "claim":        (60, 3600),
+    "upload":       (120, 3600),
+    "thread_send":  (300, 3600),
+    "sub_create":   (30, 3600),
+}
+_rate_lock = threading.Lock()
+_rate_hits = {}
+
 # Справочники (фронт их получает через /api/meta и использует для подсказок)
 CATEGORIES = [
     "Электроника",
@@ -126,11 +138,27 @@ def parse_json(raw):
 
 
 def s(value, maxlen=2000):
-    """Нормализация строкового поля: trim + ограничение длины."""
+    """Нормализация строкового поля: trim + ограничение длины.
+    Не-строки сериализуем детерминированно (list/dict -> JSON, а не
+    Python-repr), чтобы в БД не попадало вида "{'a': 1}"."""
     if value is None:
         return ""
-    value = str(value).strip()
+    if not isinstance(value, str):
+        if isinstance(value, (list, dict)):
+            value = json.dumps(value, ensure_ascii=False)
+        else:
+            value = str(value)
+    value = value.strip()
     return value[:maxlen]
+
+
+def _qint(query, key, default, lo=1, hi=10 ** 9):
+    """Целый query-параметр с проверкой: не-число -> 400 (а не 500)."""
+    try:
+        v = int(_qstr(query, key) or default)
+    except ValueError:
+        raise HttpError(400, "Параметр '%s' должен быть числом" % key)
+    return max(lo, min(hi, v))
 
 
 def _qstr(query, key, default=""):
@@ -186,7 +214,8 @@ def init_db():
         );
         CREATE TABLE IF NOT EXISTS threads (
             id             INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id        INTEGER NOT NULL UNIQUE,
+            item_id        INTEGER NOT NULL UNIQUE
+                           REFERENCES items(id) ON DELETE CASCADE,
             claimant_nick  TEXT NOT NULL DEFAULT '',
             claimant_hash  TEXT NOT NULL,
             status         TEXT NOT NULL DEFAULT 'open',
@@ -194,7 +223,8 @@ def init_db():
         );
         CREATE TABLE IF NOT EXISTS messages (
             id         INTEGER PRIMARY KEY AUTOINCREMENT,
-            thread_id  INTEGER NOT NULL,
+            thread_id  INTEGER NOT NULL
+                       REFERENCES threads(id) ON DELETE CASCADE,
             sender     TEXT NOT NULL,
             body       TEXT NOT NULL,
             created_at INTEGER NOT NULL
@@ -217,6 +247,12 @@ def init_db():
         c.execute("ALTER TABLE items ADD COLUMN type TEXT NOT NULL DEFAULT 'found'")
     c.execute("CREATE INDEX IF NOT EXISTS idx_items_type ON items(type)")
     c.commit()
+    # БД содержит скрытые приметы и хэши токенов — не должна быть
+    # читаемой остальными пользователями системы.
+    try:
+        os.chmod(DB_PATH, 0o600)
+    except OSError:
+        pass
 
 
 def row_to_dict(row, hidden_keys=()):
@@ -263,6 +299,33 @@ def analyze_photo(photo_relpath):
 
 # ---------------------------------------------------------------- обработчики API
 
+def _magic_ok(data, content_type):
+    """Проверка сигнатур: содержимое файла должно соответствовать MIME."""
+    if content_type == "image/jpeg":
+        return data[:3] == b"\xff\xd8\xff"
+    if content_type == "image/png":
+        return data[:8] == b"\x89PNG\r\n\x1a\n"
+    if content_type == "image/webp":
+        return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    return False
+
+
+def _rate_limit(headers, bucket):
+    """Простой rate limit по IP (X-Forwarded-For от прокси, иначе peer).
+    При превышении — 429."""
+    limit, window = RATE_LIMITS[bucket]
+    xff = headers.get("x-forwarded-for", "")
+    ip = (xff.split(",")[-1].strip() if xff else "") or headers.get("client-ip", "?")
+    now = time.time()
+    with _rate_lock:
+        hits = _rate_hits.setdefault((ip, bucket), [])
+        while hits and now - hits[0] > window:
+            hits.pop(0)
+        if len(hits) >= limit:
+            raise HttpError(429, "Слишком много запросов, попробуйте позже")
+        hits.append(now)
+
+
 def h_meta(query, body, headers):
     return {
         "categories": CATEGORIES,
@@ -288,6 +351,10 @@ def h_upload(query, body, headers):
         raise HttpError(415, "Поддерживаются только JPEG/PNG/WebP")
 
     data = body
+    if not _magic_ok(data, content_type):
+        raise HttpError(415, "Содержимое файла не соответствует заявленному типу")
+
+    _rate_limit(headers, "upload")
     ext = ".jpg" if content_type == "image/jpeg" else (
         ".png" if content_type == "image/png" else ".webp")
     name = secrets.token_hex(16) + ext
@@ -318,6 +385,7 @@ def _get_item(c, item_id):
 
 
 def h_items_create(query, body, headers):
+    _rate_limit(headers, "items_create")
     data = parse_json(body)
     # Тип поста: «находка» (по умолчанию) или «потеря» («Я потерял X»).
     item_type = s(data.get("type"), 10) or "found"
@@ -326,9 +394,7 @@ def h_items_create(query, body, headers):
     category = s(data.get("category"), 100)
     if not category:
         raise HttpError(400, "Укажите категорию")
-    if category not in CATEGORIES and not category:
-        # допускаем произвольную категорию, но подсвечиваем справочную
-        pass
+    # Произвольные категории допускаются (справочник подсказывает фронту)
     # Для «потерь» место хранения не имеет смысла — поля не обязательны
     storage_type = s(data.get("storage_type"), 30)
     if item_type == "lost":
@@ -496,8 +562,8 @@ def h_items_list(query, body, headers):
     if include_returned:
         where[0] = "1=1"
 
-    page = max(1, int(_qstr(query, "page", "1") or 1))
-    page_size = min(50, max(1, int(_qstr(query, "page_size", "20") or 20)))
+    page = _qint(query, "page", 1, 1, 10 ** 6)
+    page_size = _qint(query, "page_size", 20, 1, 50)
     offset = (page - 1) * page_size
 
     where_sql = " AND ".join(where)
@@ -555,12 +621,23 @@ def h_item_return(query, body, headers):
     return {"ok": True, "status": "returned"}
 
 
+def _delete_photo(name):
+    """Best-effort удаление файла фото из uploads/ (безопасно к отсутствию)."""
+    if not name or not re.fullmatch(r"[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)", name):
+        return
+    try:
+        os.remove(os.path.join(UPLOAD_DIR, name))
+    except OSError:
+        pass
+
+
 def h_item_update(query, body, headers):
     """Редактирование карточки автором (по finder-токену).
 
     Тип поста (found/lost) и токен автора не меняются — это ядро записи.
-    Фото обновляется только если передано новое валидное имя; пустое/отсутствующее
-    значение оставляет прежнее фото нетронутым.
+    Фото: новое валидное имя заменяет прежнее (старый файл удаляем, чтобы
+    не плодить сироты в uploads/); {"remove_photo": true} удаляет фото;
+    отсутствие поля оставляет прежнее.
     """
     item_id = int(_qstr(query, "id", "0"))
     data = parse_json(body)
@@ -595,14 +672,20 @@ def h_item_update(query, body, headers):
             raise HttpError(400, "Некорректный тип хранения")
         storage_place = s(data.get("storage_place"), 120)
 
-    # фото: меняем только на переданное валидное; иначе сохраняем прежнее
+    # фото: remove_photo удаляет прежнее; валидное новое имя заменяет
+    # (старый файл удаляем); absence оставляем прежнее
     photo = row["photo"]
-    if data.get("photo"):
+    if data.get("remove_photo") is True and photo:
+        _delete_photo(photo)
+        photo = ""
+    elif data.get("photo"):
         p = s(data.get("photo"), 200)
         if not re.fullmatch(r"[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)", p):
             raise HttpError(400, "Некорректное имя фото")
         if not os.path.exists(os.path.join(UPLOAD_DIR, p)):
             raise HttpError(400, "Фото не загружено")
+        if p != photo:
+            _delete_photo(photo)
         photo = p
 
     c.execute(
@@ -644,10 +727,12 @@ def h_item_delete(query, body, headers):
     c.execute("DELETE FROM threads WHERE item_id=?", (item_id,))
     c.execute("DELETE FROM items WHERE id=?", (item_id,))
     c.commit()
+    _delete_photo(row["photo"])
     return {"ok": True}
 
 
 def h_item_claim(query, body, headers):
+    _rate_limit(headers, "claim")
     item_id = int(_qstr(query, "id", "0"))
     data = parse_json(body)
     nickname = s(data.get("nickname"), 80) or "Аноним"
@@ -661,6 +746,13 @@ def h_item_claim(query, body, headers):
             else "Вещь уже передана владельцу",
         )
 
+    # Автор не может сам занять заявку на свою же карточку (иначе займёт
+    # слот у настоящих владельцев). Если клиент передаёт свой finder-токен,
+    # отбиваем его.
+    finder_tok = headers.get("x-finder-token", "")
+    if finder_tok and sha256_hex(finder_tok) == row["finder_hash"]:
+        raise HttpError(403, "Вы автор этой находки — заявку не требуется")
+
     existing = c.execute(
         "SELECT id FROM threads WHERE item_id=? AND status='open'", (item_id,)
     ).fetchone()
@@ -668,13 +760,17 @@ def h_item_claim(query, body, headers):
         raise HttpError(409, "По этой находке уже оформлена заявка")
 
     thread_token = new_token(32)
-    cur = c.execute(
-        """INSERT INTO threads (item_id, claimant_nick, claimant_hash, status, created_at)
-           VALUES (?,?,?, 'open', ?)""",
-        (item_id, nickname, sha256_hex(thread_token), now_ms()),
-    )
-    thread_id = cur.lastrowid
-    c.commit()
+    try:
+        cur = c.execute(
+            """INSERT INTO threads (item_id, claimant_nick, claimant_hash, status, created_at)
+               VALUES (?,?,?, 'open', ?)""",
+            (item_id, nickname, sha256_hex(thread_token), now_ms()),
+        )
+        thread_id = cur.lastrowid
+        c.commit()
+    except sqlite3.IntegrityError:
+        # Гонка: пока мы читали, другой успел оформить заявку (UNIQUE item_id)
+        raise HttpError(409, "По этой находке уже оформлена заявка")
     return {"thread_id": thread_id, "thread_token": thread_token, "item_id": item_id}
 
 
@@ -757,6 +853,7 @@ def h_thread_messages(query, body, headers):
 
 
 def h_thread_send(query, body, headers):
+    _rate_limit(headers, "thread_send")
     thread_id = int(_qstr(query, "id", "0"))
     token = _thread_token(query, headers)
     data = parse_json(body)
@@ -854,6 +951,7 @@ def h_my_claim_threads(query, body, headers):
 
 
 def h_sub_create(query, body, headers):
+    _rate_limit(headers, "sub_create")
     data = parse_json(body)
     # цвет может прийти массивом или строкой через запятую
     color_raw = data.get("color", "")
@@ -980,45 +1078,49 @@ class Handler(BaseHTTPRequestHandler):
         if length < 0:
             return b""
         if length > MAX_UPLOAD_BYTES:
-            # для upload лимит проверяется в обработчике; здесь читаем целиком
-            pass
+            # Не втягиваем oversized тело в память (защита от DoS): сразу
+            # 413 и закрываем соединение — остаток тела не читаем.
+            self.close_connection = True
+            raise HttpError(413, "Файл слишком большой (максимум 20 МБ)")
         return self.rfile.read(length) if length > 0 else b""
 
-    def _send_json(self, status, obj, extra_headers=None):
+    def _send_json(self, status, obj, extra_headers=None, head=False):
         payload = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, HEAD, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Finder-Token, X-Thread-Token")
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(payload)
+        if not head:
+            self.wfile.write(payload)
 
-    def _handle(self, method):
+    def _handle(self, method, head=False):
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
         query = dict(urllib.parse.parse_qsl(parsed.query, keep_blank_values=True))
         headers = {k.lower(): v for k, v in self.headers.items()}
+        headers["client-ip"] = self.client_address[0]
         try:
             if path.startswith("/api/"):
                 body = self._read_body() if method in ("POST", "PUT", "DELETE") else b""
                 result = dispatch(method, path, query, body, headers)
-                self._send_json(200, result)
+                self._send_json(200, result, head=head)
             elif path.startswith("/uploads/"):
-                self._serve_upload(path)
+                self._serve_upload(path, head=head)
             else:
                 raise HttpError(404, "Не найдено")
         except HttpError as e:
-            self._send_json(e.status, {"error": {"code": e.code or e.status, "message": e.message}})
+            self._send_json(e.status, {"error": {"code": e.code or e.status, "message": e.message}}, head=head)
         except Exception as e:  # noqa
             self.log_error(e)
-            self._send_json(500, {"error": {"code": 500, "message": "Внутренняя ошибка сервера"}})
+            self._send_json(500, {"error": {"code": 500, "message": "Внутренняя ошибка сервера"}}, head=head)
 
-    def _serve_upload(self, path):
+    def _serve_upload(self, path, head=False):
         name = os.path.basename(path)  # защита от path traversal
         if not name or not re.fullmatch(r"[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp)", name):
             raise HttpError(404, "Файл не найден")
@@ -1034,6 +1136,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "public, max-age=604800")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
+        if head:
+            return
         with open(full, "rb") as f:
             while True:
                 chunk = f.read(65536)
@@ -1043,6 +1147,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self._handle("GET")
+
+    def do_HEAD(self):
+        self._handle("GET", head=True)
 
     def do_POST(self):
         self._handle("POST")
