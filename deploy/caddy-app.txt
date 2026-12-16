@@ -15,6 +15,9 @@ poterya.robius.ru, poterya.duckdns.org {
 		X-Content-Type-Options nosniff
 		X-Frame-Options SAMEORIGIN
 		Referrer-Policy strict-origin-when-cross-origin
+		# CSP: SPA одно-origin'ная. blob: — object-URL превью фото, data: —
+		# инлайн-favicon; 'unsafe-inline' в style — style-атрибуты React.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; upgrade-insecure-requests"
 	}
 
 	# API и загрузки фото -> backend.

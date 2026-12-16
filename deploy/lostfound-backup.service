@@ -1,0 +1,9 @@
+[Unit]
+Description=Lost & Found daily backup (local + Google Drive offsite)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lostfound-backup.sh
+
+[Install]
+WantedBy=multi-user.target

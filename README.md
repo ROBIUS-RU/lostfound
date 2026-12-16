@@ -91,10 +91,23 @@ flowchart LR
 backend/server.py     REST API, SQLite, загрузка фото, мок-AI
 frontend/src/         SPA: страницы, компоненты, API-клиент
 frontend/dist/        собранная статика (в git не коммитится)
-deploy/               systemd-юнит и блоки Caddy
+deploy/               systemd-юнит, блоки Caddy, скрипт и таймер бэкапа
 docs/                 архитектура, API, деплой
+tests/e2e.py          e2e-тест API (проверяет ключевые сценарии на живом бэкенде)
 assets/               баннеры для README
 ```
+
+## Проверка
+
+```bash
+# e2e-тест против запущенного бэкенда (создаёт и удаляет свои записи)
+LF_BASE=http://127.0.0.1:8100 python3 tests/e2e.py
+# с проверкой сирот в uploads:
+LF_BASE=... LF_UPLOADS=/srv/lostfound/uploads python3 tests/e2e.py
+```
+
+Бэкапы: `lostfound-backup.timer` (ежедневно 04:15) — копия БД и фото в
+`/srv/backup/lostfound/` (14 копий) и на Google Drive (gcrypt, 30 дней).
 
 ## Быстрый старт
 
