@@ -1,7 +1,7 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ROBIUS-RU/lostfound/main/assets/banner-dark.svg">
-    <img src="https://raw.githubusercontent.com/ROBIUS-RU/lostfound/main/assets/banner-light.svg" alt="Campus Lost & Found — бюро находок вуза" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+    <img src="assets/banner-light.svg" alt="Campus Lost & Found — бюро находок вуза" width="100%">
   </picture>
 </div>
 
@@ -19,8 +19,11 @@
 **Campus Lost & Found** — бюро находок вуза без аккаунтов, паролей и регистрации.
 Нашёл вещь → сфотографировал → владелец увидел её в ленте и написал в анонимный чат.
 
-> **Живой сервис:** [poterya.robius.ru](https://poterya.robius.ru)<br>
-> **Проект лаборатории:** [ROBIUS IT](https://github.com/ROBIUS-RU)
+> **Живой сервис:** [poterya.robius.ru](https://poterya.robius.ru)
+
+## Подтверждение капитана команды
+
+Я, Мифтахов Максим Ренатович, капитан команды stpdpnks, подтверждаю, что прототип проекта «Бюро находок (LostFound)», доступный по адресу https://poterya.robius.ru, соответствует исходному коду, зафиксированному коммитом 9d0e0b0838e032051f3cec9e33c2012eef8037d5, и переданным материалам проекта.
 
 ## Скриншоты
 
@@ -109,6 +112,10 @@ LF_BASE=... LF_UPLOADS=/srv/lostfound/uploads python3 tests/e2e.py
 Бэкапы: `lostfound-backup.timer` (ежедневно 04:15) — копия БД и фото в
 `/srv/backup/lostfound/` (14 копий) и на Google Drive (gcrypt, 30 дней).
 
+## Подготовка тестовых данных
+
+Отдельная наливка данных не требуется: пустая БД и каталог `uploads/` создаются автоматически при первом запуске backend. `tests/e2e.py` создаёт и удаляет собственные записи, поэтому на проде тестовые данные не остаются. Для ручной проверки опубликуйте карточку через мастер «Я нашёл / Я потерял» или запросами из [docs/API.md](docs/API.md).
+
 ## Быстрый старт
 
 Нужны Python 3.8+ и Node.js 20+.
@@ -131,6 +138,29 @@ Vite проксирует `/api` и `/uploads` на `127.0.0.1:8100` — backend
 cd frontend
 npm run build   # результат в frontend/dist
 ```
+
+## Настройки
+
+Переменные окружения без паролей, ключей и токенов:
+
+| Переменная | По умолчанию | Назначение |
+| :--- | :--- | :--- |
+| `LF_DATA` | `/srv/lostfound` | каталог данных: БД `lostfound.db` и фото в `uploads/` |
+| `LF_PORT` | `8100` | порт backend (слушает `127.0.0.1`) |
+| `LF_BASE` | `http://127.0.0.1:8100` | адрес backend для `tests/e2e.py` |
+| `LF_UPLOADS` | — | путь к `uploads/` для проверки сирот в `tests/e2e.py` |
+
+Секреты в репозитории не хранятся; доступ к внешним сервисам настраивается только на хосте деплоя.
+
+## Внешние сервисы и условия доступа
+
+| Сервис | Назначение | Условия доступа |
+| :--- | :--- | :--- |
+| Let's Encrypt | TLS-сертификаты для `poterya.robius.ru` | публичный DNS домена и открытые порты 80/443 на edge-хосте |
+| Google Drive (rclone + gcrypt) | offsite-бэкапы БД и фото, хранение 30 дней | настроенный `gcrypt`-remote в rclone на хосте деплоя (`/etc/rclone/rclone.conf`); без него остаются только локальные копии в `/srv/backup/lostfound/` |
+| GitHub | исходный код и Issues | публичный репозиторий, доступ по HTTPS |
+
+Внешние БД, очереди и Vision API не используются: backend работает на стандартной библиотеке Python и SQLite, AI-анализ — локальный мок.
 
 ## API
 
@@ -173,6 +203,5 @@ npm run build   # результат в frontend/dist
 
 - 🌐 Демо: [poterya.robius.ru](https://poterya.robius.ru)
 - 🐙 Issues: [github.com/ROBIUS-RU/lostfound/issues](https://github.com/ROBIUS-RU/lostfound/issues)
-- 🏢 Организация: [ROBIUS IT](https://github.com/ROBIUS-RU)
 
-<div align="center"><sub>Сделано в лаборатории ROBIUS IT · 2026</sub></div>
+<div align="center"><sub>Команда stpdpnks · 2026</sub></div>
