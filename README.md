@@ -1,13 +1,13 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-v2.svg">
-    <img src="assets/banner-light-v2.svg" alt="Бюро находок — сервис потерянных вещей вуза" width="100%">
+    <img src="assets/banner-light-v2.svg" alt="Campus Lost &amp; Found — campus lost property service" width="100%">
   </picture>
 </div>
 
 <div align="center">
 
-[![Демо](https://img.shields.io/badge/demo-live-059669?style=flat-square&logo=googlechrome&logoColor=white)](https://poterya.robius.ru)
+[![Demo](https://img.shields.io/badge/demo-live-059669?style=flat-square&logo=googlechrome&logoColor=white)](https://poterya.robius.ru)
 [![React 19](https://img.shields.io/badge/React-19-0f172a?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![Vite 6](https://img.shields.io/badge/Vite-6-0f172a?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
 [![Tailwind 4](https://img.shields.io/badge/Tailwind-4-0f172a?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
@@ -16,192 +16,185 @@
 
 </div>
 
-**Бюро находок** — сервис потерянных вещей вуза без аккаунтов, паролей и регистрации.
-Нашёл вещь → сфотографировал → владелец увидел её в ленте и написал в анонимный чат.
+**Campus Lost & Found** — a campus lost property service with no accounts, passwords, or sign-ups.
+Found an item → took a photo → the owner saw it in the feed and started an anonymous chat.
 
-> **Живой сервис:** [poterya.robius.ru](https://poterya.robius.ru)
+> **Live service:** [poterya.robius.ru](https://poterya.robius.ru)
 
-## Подтверждение капитана команды
+## Team Captain's Confirmation
 
-Я, Мифтахов Максим Ренатович, капитан команды stpdpnks, подтверждаю, что прототип проекта «Бюро находок (LostFound)», доступный по адресу https://poterya.robius.ru, соответствует исходному коду, зафиксированному коммитом 9d0e0b0838e032051f3cec9e33c2012eef8037d5, и переданным материалам проекта.
+I, Miftakhov Maxim Renatovich, captain of team stpdpnks, confirm that the project prototype "Campus Lost & Found (LostFound)", available at https://poterya.robius.ru, matches the source code recorded in commit 9d0e0b0838e032051f3cec9e33c2012eef8037d5 and the submitted project materials.
 
-## Скриншоты
+## Why no accounts
 
-| Лента | Карточка находки | Публикация |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/feed.webp" width="240" alt="Лента находок"> | <img src="docs/screenshots/item.webp" width="240" alt="Карточка находки"> | <img src="docs/screenshots/find.webp" width="240" alt="Мастер публикации"> |
-| Находки и потери в одной ленте | Приметы, место и кнопка «Это моё!» | Фото → описание → место |
-
-## Почему без аккаунтов
-
-| Принцип | Что это даёт |
+| Principle | What it gives |
 | :--- | :--- |
-| **🔒 Анонимно** | Никаких профилей, телефонов и email. Нашедший получает токен карточки, потерявший — токен чата; оба живут только в браузере. |
-| **⚡ Быстро** | Фото сжимается на клиенте, автозаполнение подсказывает категорию и цвет, публикация занимает три шага. |
-| **🎯 Точно** | Фильтры по корпусу, категории, цвету и дате. Скрытые приметы видит только автор карточки. |
-| **📱 С телефона** | Mobile-first: камера и галерея, нижняя навигация, безопасные отступы, крупные кнопки. |
+| **🔒 Anonymous** | No profiles, phone numbers, or emails. The finder gets an item token, the loser gets a chat token; both live only in the browser. |
+| **⚡ Fast** | The photo is compressed on the client, autofill suggests the category and color, and publishing takes three steps. |
+| **🎯 Precise** | Filters by building, category, color, and date. Hidden identifying marks are visible only to the item's author. |
+| **📱 Mobile-first** | Camera and gallery, bottom navigation, safe-area insets, large buttons. |
 
-## Как это работает
+## How it works
 
-1. **Нашёл вещь.** Сфотографировал, добавил категорию, цвет и место — опубликовал карточку за пару минут.
-2. **Потерял вещь.** Открыл ленту или поиск, выбрал фильтры и нажал «Это моё!» — открылся анонимный чат с нашедшим.
-3. **Вернули.** Связались в чате, проверили вещь по примете и отметили возврат. Карточка уходит из активной ленты.
+1. **Found an item.** Took a photo, added category, color, and location — published the card in a couple of minutes.
+2. **Lost an item.** Opened the feed or search, picked filters, and tapped "This is mine!" — an anonymous chat with the finder opened.
+3. **Returned.** Got in touch in the chat, verified the item by its identifying mark, and marked the return. The card leaves the active feed.
 
-> **Проверка по примете.** В карточке есть публичное описание и скрытая примета. Скрытую часть видит только автор — по ней он убеждается, что вещь забирает настоящий владелец.
+> **Verification by identifying mark.** Each card has a public description and a hidden identifying mark. Only the author sees the hidden part — they use it to make sure the item goes to the real owner.
 
-## Возможности
+## Features
 
-| Раздел | Что умеет |
+| Section | What it does |
 | :--- | :--- |
-| **Лента** | Вкладки «Все / Находки / Потери», фильтры по категории, цвету, корпусу и периоду, подгрузка страниц. |
-| **Поиск** | Текстовый поиск по названию и описанию + те же фильтры, что в ленте. |
-| **Мастер** | «Я нашёл / Я потерял»: фото, автозаполнение, место, тип хранения. Для потерь — без лишних полей. |
-| **Карточка** | Фото, публичные приметы, скрытая примета для автора, место и способ хранения, кнопка «Это моё!». |
-| **Чат** | Анонимный диалог без регистрации; ролевые подсказки для нашедшего и потерявшего. |
-| **Подписки** | Новые находки по выбранным фильтрам; токен подписки хранится в браузере. |
-| **Мои** | Свои находки и потери, отклики и управление карточками. |
+| **Feed** | "All / Found / Lost" tabs, filters by category, color, building, and period, page loading. |
+| **Search** | Text search over name and description plus the same filters as the feed. |
+| **Wizard** | "I found / I lost": photo, autofill, location, storage type. For lost items — no extra fields. |
+| **Card** | Photo, public identifying marks, hidden mark for the author, location and storage method, "This is mine!" button. |
+| **Chat** | Anonymous dialogue without registration; role-based hints for the finder and the loser. |
+| **Subscriptions** | New found items by selected filters; the subscription token is stored in the browser. |
+| **Mine** | Your found and lost items, claims, and card management. |
 
-## Архитектура
+## Architecture
 
 ```mermaid
 flowchart LR
-    U["Браузер<br/>React SPA"] -->|HTTPS| E["Edge<br/>TLS · reverse proxy"]
-    E --> A["App-хост<br/>Caddy"]
+    U["Browser<br/>React SPA"] -->|HTTPS| E["Edge<br/>TLS · reverse proxy"]
+    E --> A["App host<br/>Caddy"]
     A -->|"/api, /uploads"| P["Python backend<br/>stdlib · SQLite"]
-    A -->|"статика"| S["frontend/dist"]
+    A -->|"static"| S["frontend/dist"]
     P --> D[("SQLite<br/>+ uploads")]
 ```
 
-- **Frontend** — SPA на React 19, собирается Vite 6 в статику.
-- **Backend** — Python 3.8+ на стандартной библиотеке, без внешних зависимостей.
-- **Хранение** — SQLite и файлы фото; никаких внешних БД и очередей.
-- **Деплой** — systemd + Caddy: edge терминирует TLS, app отдаёт статику и проксирует API.
+- **Frontend** — a React 19 SPA, built by Vite 6 into static files.
+- **Backend** — Python 3.8+ on the standard library, no external dependencies.
+- **Storage** — SQLite and photo files; no external DBs or queues.
+- **Deployment** — systemd + Caddy: the edge terminates TLS, the app serves static files and proxies the API.
 
-Подробнее: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · API: [docs/API.md](docs/API.md) · деплой: [docs/DEPLOY.md](docs/DEPLOY.md).
+More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · API: [docs/API.md](docs/API.md) · deployment: [docs/DEPLOY.md](docs/DEPLOY.md).
 
-## Стек
+## Stack
 
-| Слой | Технологии |
+| Layer | Technologies |
 | :--- | :--- |
 | Frontend | React 19, Vite 6, Tailwind CSS 4, React Router 7, Lucide |
-| Backend | Python 3.8+, `http.server`, SQLite, стандартная библиотека |
-| Инфраструктура | Caddy, systemd, Let's Encrypt, Linux |
-| Хранение | SQLite + файлы в `uploads/` |
+| Backend | Python 3.8+, `http.server`, SQLite, standard library |
+| Infrastructure | Caddy, systemd, Let's Encrypt, Linux |
+| Storage | SQLite + files in `uploads/` |
 
-## Структура
+## Structure
 
 ```text
-backend/server.py     REST API, SQLite, загрузка фото, мок-AI
-frontend/src/         SPA: страницы, компоненты, API-клиент
-frontend/dist/        собранная статика (в git не коммитится)
-deploy/               systemd-юнит, блоки Caddy, скрипт и таймер бэкапа
-docs/                 архитектура, API, деплой
-tests/e2e.py          e2e-тест API (проверяет ключевые сценарии на живом бэкенде)
-assets/               баннеры для README
+backend/server.py     REST API, SQLite, photo uploads, mock AI
+frontend/src/         SPA: pages, components, API client
+frontend/dist/        built static files (not committed to git)
+deploy/               systemd unit, Caddy blocks, backup script and timer
+docs/                 architecture, API, deployment
+tests/e2e.py          API e2e test (checks key scenarios against a live backend)
+assets/               README banners
 ```
 
-## Проверка
+## Verification
 
 ```bash
-# e2e-тест против запущенного бэкенда (создаёт и удаляет свои записи)
+# e2e test against a running backend (creates and deletes its own records)
 LF_BASE=http://127.0.0.1:8100 python3 tests/e2e.py
-# с проверкой сирот в uploads:
+# with orphan checks in uploads:
 LF_BASE=... LF_UPLOADS=/srv/lostfound/uploads python3 tests/e2e.py
 ```
 
-Бэкапы: `lostfound-backup.timer` (ежедневно 04:15) — копия БД и фото в
-`/srv/backup/lostfound/` (14 копий) и на Google Drive (gcrypt, 30 дней).
+Backups: `lostfound-backup.timer` (daily at 04:15) — a copy of the DB and photos to
+`/srv/backup/lostfound/` (14 copies) and to Google Drive (gcrypt, 30 days).
 
-## Подготовка тестовых данных
+## Preparing test data
 
-Отдельная наливка данных не требуется: пустая БД и каталог `uploads/` создаются автоматически при первом запуске backend. `tests/e2e.py` создаёт и удаляет собственные записи, поэтому на проде тестовые данные не остаются. Для ручной проверки опубликуйте карточку через мастер «Я нашёл / Я потерял» или запросами из [docs/API.md](docs/API.md).
+No separate data seeding is needed: an empty DB and the `uploads/` directory are created automatically on the first backend start. `tests/e2e.py` creates and deletes its own records, so no test data is left in production. For manual checks, publish a card through the "I found / I lost" wizard or with requests from [docs/API.md](docs/API.md).
 
-## Быстрый старт
+## Quick start
 
-Нужны Python 3.8+ и Node.js 20+.
+You need Python 3.8+ and Node.js 20+.
 
 ```bash
-# 1. backend: слушает 127.0.0.1:8100, данные — в ./data
+# 1. backend: listens on 127.0.0.1:8100, data in ./data
 LF_DATA=./data LF_PORT=8100 python3 backend/server.py
 
-# 2. frontend: dev-сервер на http://localhost:5173
+# 2. frontend: dev server at http://localhost:5173
 cd frontend
 npm install
 npm run dev
 ```
 
-Vite проксирует `/api` и `/uploads` на `127.0.0.1:8100` — backend и фронт можно запускать отдельно.
+Vite proxies `/api` and `/uploads` to `127.0.0.1:8100`, so the backend and frontend can be run separately.
 
-Сборка для продакшена:
+Production build:
 
 ```bash
 cd frontend
-npm run build   # результат в frontend/dist
+npm run build   # output in frontend/dist
 ```
 
-## Настройки
+## Settings
 
-Переменные окружения без паролей, ключей и токенов:
+Environment variables without passwords, keys, or tokens:
 
-| Переменная | По умолчанию | Назначение |
+| Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `LF_DATA` | `/srv/lostfound` | каталог данных: БД `lostfound.db` и фото в `uploads/` |
-| `LF_PORT` | `8100` | порт backend (слушает `127.0.0.1`) |
-| `LF_BASE` | `http://127.0.0.1:8100` | адрес backend для `tests/e2e.py` |
-| `LF_UPLOADS` | — | путь к `uploads/` для проверки сирот в `tests/e2e.py` |
+| `LF_DATA` | `/srv/lostfound` | data directory: `lostfound.db` DB and photos in `uploads/` |
+| `LF_PORT` | `8100` | backend port (listens on `127.0.0.1`) |
+| `LF_BASE` | `http://127.0.0.1:8100` | backend address for `tests/e2e.py` |
+| `LF_UPLOADS` | — | path to `uploads/` for orphan checks in `tests/e2e.py` |
 
-Секреты в репозитории не хранятся; доступ к внешним сервисам настраивается только на хосте деплоя.
+Secrets are not stored in the repository; access to external services is configured only on the deployment host.
 
-## Внешние сервисы и условия доступа
+## External services and access requirements
 
-| Сервис | Назначение | Условия доступа |
+| Service | Purpose | Access requirements |
 | :--- | :--- | :--- |
-| Let's Encrypt | TLS-сертификаты для `poterya.robius.ru` | публичный DNS домена и открытые порты 80/443 на edge-хосте |
-| Google Drive (rclone + gcrypt) | offsite-бэкапы БД и фото, хранение 30 дней | настроенный `gcrypt`-remote в rclone на хосте деплоя (`/etc/rclone/rclone.conf`); без него остаются только локальные копии в `/srv/backup/lostfound/` |
-| GitHub | исходный код и Issues | публичный репозиторий, доступ по HTTPS |
+| Let's Encrypt | TLS certificates for `poterya.robius.ru` | public DNS for the domain and ports 80/443 open on the edge host |
+| Google Drive (rclone + gcrypt) | offsite backups of the DB and photos, 30-day retention | a configured `gcrypt` remote in rclone on the deployment host (`/etc/rclone/rclone.conf`); without it only local copies in `/srv/backup/lostfound/` remain |
+| GitHub | source code and Issues | public repository, HTTPS access |
 
-Внешние БД, очереди и Vision API не используются: backend работает на стандартной библиотеке Python и SQLite, AI-анализ — локальный мок.
+No external DBs, queues, or Vision APIs are used: the backend runs on the Python standard library and SQLite, and AI analysis is a local mock.
 
 ## API
 
-| Метод | Путь | Назначение |
+| Method | Path | Purpose |
 | :--- | :--- | :--- |
-| `GET` | `/api/meta` | Справочники: категории, цвета, корпуса, типы хранения |
-| `POST` | `/api/upload` | Загрузка фото (сырое тело, `image/jpeg`, `image/png`, `image/webp`, до 20 МБ) |
-| `POST` | `/api/ai/analyze` | Локальный мок-анализ фото |
-| `GET` | `/api/items` | Лента с фильтрами и пагинацией |
-| `POST` | `/api/items` | Создать находку или потерю |
-| `GET` | `/api/items/:id` | Карточка; со скрытой приметой — по токену автора |
-| `POST` | `/api/items/:id/claim` | «Это моё!» → анонимный чат |
-| `GET/POST` | `/api/threads/:id/messages` | Сообщения чата |
-| `POST` | `/api/subscriptions` | Подписка на новые находки |
+| `GET` | `/api/meta` | Reference data: categories, colors, buildings, storage types |
+| `POST` | `/api/upload` | Photo upload (raw body, `image/jpeg`, `image/png`, `image/webp`, up to 20 MB) |
+| `POST` | `/api/ai/analyze` | Local mock photo analysis |
+| `GET` | `/api/items` | Feed with filters and pagination |
+| `POST` | `/api/items` | Create a found or lost item |
+| `GET` | `/api/items/:id` | Card; with the hidden identifying mark when the author's token is supplied |
+| `POST` | `/api/items/:id/claim` | "This is mine!" → anonymous chat |
+| `GET/POST` | `/api/threads/:id/messages` | Chat messages |
+| `POST` | `/api/subscriptions` | Subscribe to new found items |
 
-Полный справочник с заголовками и примерами — [docs/API.md](docs/API.md).
+Full reference with headers and examples — [docs/API.md](docs/API.md).
 
-## Безопасность и приватность
+## Security and privacy
 
-- **Нет аккаунтов.** Пользователь не сдаёт телефон, email или соцсети.
-- **Токены вместо паролей.** Сервер хранит только SHA-256 от токенов; сами токены остаются в `localStorage` браузера.
-- **Фото не уходят в облака.** Мок-AI работает локально; реальные Vision API не подключены.
-- **Ограничения загрузки.** Только JPEG/PNG/WebP, до 20 МБ; файлы отдаются с безопасным именем.
-- **Backend не смотрит в интернет.** Слушает loopback, наружу выставлен только reverse proxy с TLS.
+- **No accounts.** Users don't hand over a phone number, email, or social media.
+- **Tokens instead of passwords.** The server stores only SHA-256 hashes of tokens; the tokens themselves stay in the browser's `localStorage`.
+- **Photos don't go to the cloud.** The mock AI runs locally; no real Vision APIs are connected.
+- **Upload limits.** JPEG/PNG/WebP only, up to 20 MB; files are served under a safe name.
+- **The backend doesn't face the internet.** It listens on loopback; only the reverse proxy with TLS is exposed.
 
-## Деплой
+## Deployment
 
-Коротко: systemd-юнит для backend, Caddy — статика SPA и reverse proxy на `/api` и `/uploads`, TLS на edge.
+In short: a systemd unit for the backend, Caddy for SPA static files and reverse proxy to `/api` and `/uploads`, TLS on the edge.
 
-Полная инструкция с командами и плейсхолдерами — [docs/DEPLOY.md](docs/DEPLOY.md). Внутренние адреса в документации заменены на `<domain>`, `<edge-host>`, `<app-host>` и `<build-host>`.
+Full instructions with commands and placeholders — [docs/DEPLOY.md](docs/DEPLOY.md). Internal addresses in the documentation are replaced with `<domain>`, `<edge-host>`, `<app-host>`, and `<build-host>`.
 
-## Статус
+## Status
 
-- ✅ Живой сервис: [poterya.robius.ru](https://poterya.robius.ru)
-- ✅ Публикация, поиск, чат, возврат и подписки
-- 🧪 AI-анализ фото — детерминированный мок (Vision API недоступны в сети)
-- 🗄️ Хранение — SQLite + файлы; горизонтального масштабирования пока нет
+- ✅ Live service: [poterya.robius.ru](https://poterya.robius.ru)
+- ✅ Publishing, search, chat, returns, and subscriptions
+- 🧪 AI photo analysis — a deterministic mock (Vision APIs are unavailable on the network)
+- 🗄️ Storage — SQLite + files; no horizontal scaling yet
 
-## Контакты
+## Contacts
 
-- 🌐 Демо: [poterya.robius.ru](https://poterya.robius.ru)
+- 🌐 Demo: [poterya.robius.ru](https://poterya.robius.ru)
 - 🐙 Issues: [github.com/ROBIUS-RU/lostfound/issues](https://github.com/ROBIUS-RU/lostfound/issues)
 
-<div align="center"><sub>Команда stpdpnks · 2026</sub></div>
+<div align="center"><sub>Team stpdpnks · 2026</sub></div>

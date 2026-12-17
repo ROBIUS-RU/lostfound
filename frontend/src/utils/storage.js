@@ -1,6 +1,6 @@
-// Локальное хранение токенов в localStorage.
-// Анонимная модель: нашедший хранит finder_token своей находки,
-// потерявший — thread_token чата. Всё живёт только в браузере пользователя.
+// Local token storage in localStorage.
+// Anonymous model: the finder keeps the finder_token of their found item,
+// the loser keeps the chat thread_token. Everything lives only in the user's browser.
 
 const PREFIX = 'lf_'
 
@@ -16,7 +16,7 @@ function set(key, value) {
   try {
     localStorage.setItem(PREFIX + key, value)
   } catch {
-    // localStorage может быть заблокирован — не роняем приложение
+    // localStorage may be blocked — don't crash the app
   }
 }
 
@@ -24,11 +24,11 @@ function remove(key) {
   try {
     localStorage.removeItem(PREFIX + key)
   } catch {
-    // игнорируем
+    // ignore
   }
 }
 
-// --- Токены нашедшего: item_id -> finder_token ---
+// --- Finder tokens: item_id -> finder_token ---
 export function saveFinderToken(itemId, token) {
   set(`finder_${itemId}`, token)
 }
@@ -41,7 +41,7 @@ export function removeFinderToken(itemId) {
   remove(`finder_${itemId}`)
 }
 
-// --- Токены чатов: thread_id -> thread_token ---
+// --- Chat tokens: thread_id -> thread_token ---
 export function saveThreadToken(threadId, token) {
   set(`thread_${threadId}`, token)
 }
@@ -50,10 +50,10 @@ export function getThreadToken(threadId) {
   return get(`thread_${threadId}`)
 }
 
-// --- Список своих чатов как заявителя (потерявшего): [{thread_id, token}] ---
-// Нужен, чтобы после перезагрузки/перезакрытия сайта пользователь снова
-// видел свои чаты: токен одного чата по thread_id найти нельзя, поэтому
-// храним пару (thread_id, token) отдельным списком.
+// --- List of own chats as a claimant (loser): [{thread_id, token}] ---
+// Needed so that after a reload or site close the user sees their chats again:
+// a single chat token cannot be found by thread_id, so we keep the
+// (thread_id, token) pair in a separate list.
 export function getClaimThreads() {
   try {
     const raw = get('claim_threads')
@@ -71,7 +71,7 @@ export function saveClaimThread(threadId, token) {
   set('claim_threads', JSON.stringify(list))
 }
 
-// --- Токен подписки на уведомления ---
+// --- Notification subscription token ---
 export function saveSubToken(token) {
   set('sub_token', token)
 }
@@ -84,7 +84,7 @@ export function removeSubToken() {
   remove('sub_token')
 }
 
-// --- Список своих находок (id находок, созданных с этого браузера) ---
+// --- List of own found items (ids of items created from this browser) ---
 export function getMyItemIds() {
   try {
     const raw = get('my_items')
@@ -105,7 +105,7 @@ export function removeMyItemId(itemId) {
   set('my_items', JSON.stringify(getMyItemIds().filter((id) => id !== itemId)))
 }
 
-// --- Ник нашедшего (для чата и подписи) ---
+// --- Finder nickname (for chat and signature) ---
 export function getFinderNick() {
   return get('finder_nick') || ''
 }
@@ -114,7 +114,7 @@ export function setFinderNick(nick) {
   set('finder_nick', nick)
 }
 
-// --- Ник потерявшего ---
+// --- Loser nickname ---
 export function getClaimantNick() {
   return get('claimant_nick') || ''
 }

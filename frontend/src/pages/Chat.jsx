@@ -34,7 +34,7 @@ export default function Chat({ meta }) {
   const loadMessages = useCallback(
     async (silent = false) => {
       if (!token) {
-        setError('Нет доступа к чату')
+        setError('No access to this chat')
         setLoading(false)
         return
       }
@@ -57,14 +57,14 @@ export default function Chat({ meta }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Поллинг новых сообщений
+  // Poll for new messages
   useEffect(() => {
     if (!thread) return
     const timer = setInterval(() => loadMessages(true), POLL_INTERVAL)
     return () => clearInterval(timer)
   }, [thread, loadMessages])
 
-  // Автоскролл вниз
+  // Auto-scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
@@ -90,7 +90,7 @@ export default function Chat({ meta }) {
     setReturning(true)
     try {
       await api.threadReturn(id, token)
-      toast('Вещь отмечена как возвращённая', 'success')
+      toast('Item marked as returned', 'success')
       navigate(`/item/${thread.item.id}`)
     } catch (e) {
       toast(e.message, 'error')
@@ -103,7 +103,7 @@ export default function Chat({ meta }) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-slate-400">
         <Loader2 size={32} className="animate-spin" />
-        <p className="text-sm">Открываем чат…</p>
+        <p className="text-sm">Opening chat…</p>
       </div>
     )
   }
@@ -117,7 +117,7 @@ export default function Chat({ meta }) {
           onClick={() => navigate('/')}
           className="rounded-full bg-slate-100 px-5 py-2.5 text-sm font-medium text-slate-600"
         >
-          ← К ленте
+          ← Back to feed
         </button>
       </div>
     )
@@ -131,14 +131,14 @@ export default function Chat({ meta }) {
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col">
-      {/* Контекст вещи */}
+      {/* Item context */}
       <div className="border-b border-slate-200 bg-white px-4 py-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => navigate(-1)}
             className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Назад"
+            aria-label="Back"
           >
             <ArrowLeft size={18} />
           </button>
@@ -151,25 +151,25 @@ export default function Chat({ meta }) {
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-slate-900">
-              {thread.item?.name || thread.item?.category || 'Находка'}
+              {thread.item?.name || thread.item?.category || 'Found item'}
             </p>
             <p className="truncate text-xs text-slate-500">
               {isLost
                 ? isFinder
-                  ? `Нашедший: ${thread.claimant_nick || 'Аноним'}`
-                  : 'Чат с потерявшим'
+                  ? `Finder: ${thread.claimant_nick || 'Anonymous'}`
+                  : 'Chat with the loser'
                 : isFinder
-                ? `Заявитель: ${thread.claimant_nick || 'Аноним'}`
-                : 'Чат с нашедшим'}
-              {closed && ' · закрыт'}
+                ? `Claimant: ${thread.claimant_nick || 'Anonymous'}`
+                : 'Chat with the finder'}
+              {closed && ' · closed'}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Сообщения */}
+      {/* Messages */}
       <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4 scroll-thin">
-        {/* Ролевая подсказка: нашедший и потерявший видят разный текст */}
+        {/* Role hint: finder and claimant see different text */}
         {thread.hint && (
           <div className="mx-auto max-w-sm rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800">
             <Info size={13} className="mr-1 inline align-text-bottom" />
@@ -217,12 +217,12 @@ export default function Chat({ meta }) {
         {closed && (
           <div className="mx-auto flex max-w-sm items-center justify-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-700">
             <CheckCircle2 size={14} />
-            Вещь возвращена владельцу
+            Item returned to owner
           </div>
         )}
       </div>
 
-      {/* Ввод */}
+      {/* Input */}
       {!closed && (
         <div className="border-t border-slate-200 bg-white px-4 py-3">
           <div className="flex items-center gap-2">
@@ -236,16 +236,16 @@ export default function Chat({ meta }) {
                   send()
                 }
               }}
-              placeholder="Написать сообщение…"
+              placeholder="Type a message…"
               className="flex-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-300 focus:bg-white focus:ring-2 focus:ring-indigo-100"
-              aria-label="Сообщение"
+              aria-label="Message"
             />
             <button
               type="button"
               onClick={send}
               disabled={!input.trim() || sending}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:opacity-40"
-              aria-label="Отправить"
+              aria-label="Send"
             >
               {sending ? (
                 <Loader2 size={18} className="animate-spin" />
@@ -267,7 +267,7 @@ export default function Chat({ meta }) {
               ) : (
                 <CheckCircle2 size={16} />
               )}
-              Вещь передана владельцу
+              Item handed to the owner
             </button>
           )}
         </div>

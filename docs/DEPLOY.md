@@ -1,43 +1,43 @@
-# Деплой
+# Deployment
 
-Схема из двух узлов: публичный **edge** терминирует TLS, **app-хост** отдаёт статику SPA и проксирует API на локальный backend.
+Two-node scheme: the public **edge** terminates TLS, the **app host** serves SPA statics and proxies the API to a local backend.
 
 ```mermaid
 flowchart LR
-    U["Браузер"] -->|"HTTPS 443"| E["edge<br/>Caddy · Let's Encrypt"]
-    E -->|"HTTPS · SNI домена"| A["app-хост<br/>Caddy · tls internal"]
-    A -->|"статика"| S["/srv/lostfound/site"]
+    U["Browser"] -->|"HTTPS 443"| E["edge<br/>Caddy · Let's Encrypt"]
+    E -->|"HTTPS · domain SNI"| A["app host<br/>Caddy · tls internal"]
+    A -->|"statics"| S["/srv/lostfound/site"]
     A -->|"/api, /uploads"| B["backend<br/>127.0.0.1:8100"]
     B --> D[("SQLite + uploads<br/>/srv/lostfound")]
 ```
 
-В командах ниже: `<domain>` — публичное имя, `<edge-host>` — публичный узел, `<app-host>` — узел приложения, `<build-host>` — машина сборки, `<user>` — SSH-пользователь. Все адреса и сертификаты подставляются под конкретную площадку.
+In the commands below: `<domain>` — public name, `<edge-host>` — public node, `<app-host>` — application node, `<build-host>` — build machine, `<user>` — SSH user. All addresses and certificates are substituted for the concrete site.
 
-## Требования
+## Requirements
 
-| Компонент | Версия / условие |
+| Component | Version / condition |
 | :--- | :--- |
-| Python | 3.8+ (только стандартная библиотека) |
-| Node.js | 20+ — нужен только для сборки фронтенда |
-| Caddy | 2.x на edge и на app-хосте |
-| systemd | юнит для backend |
-| DNS | `<domain>` указывает на edge |
-| Порты | edge: 80/443 снаружи; app: 443 от edge, 8100 только loopback |
+| Python | 3.8+ (standard library only) |
+| Node.js | 20+ — needed only for building the frontend |
+| Caddy | 2.x on edge and on the app host |
+| systemd | unit for the backend |
+| DNS | `<domain>` points to the edge |
+| Ports | edge: 80/443 publicly; app: 443 from edge, 8100 loopback only |
 
-## 1. Сборка фронтенда
+## 1. Frontend build
 
-На `<build-host>`:
+On `<build-host>`:
 
 ```bash
 git clone https://github.com/ROBIUS-RU/lostfound.git
 cd lostfound/frontend
 npm install
-npm run build          # результат — frontend/dist
+npm run build          # result — frontend/dist
 ```
 
-`npm install` используется потому, что lock-файл в репозитории не закоммичен. Для воспроизводимых сборок добавьте `package-lock.json` и перейдите на `npm ci`.
+`npm install` is used because the lock file is not committed to the repository. For reproducible builds add `package-lock.json` and switch to `npm ci`.
 
-## 2. Размещение на app-хосте
+## 2. Placement on the app host
 
 ```bash
 sudo useradd --system --home /srv/lostfound --shell /usr/sbin/nologin lostfound
@@ -46,30 +46,30 @@ sudo install -d -o lostfound -g lostfound /srv/lostfound/uploads
 sudo install -d -o lostfound -g lostfound /srv/lostfound/site
 ```
 
-Скопируйте backend и статику:
+Copy the backend and statics:
 
 ```bash
 sudo install -o lostfound -g lostfound -m 0644 backend/server.py /srv/lostfound/server.py
 rsync -a --delete frontend/dist/ <user>@<app-host>:/srv/lostfound/site/
 ```
 
-Каталог данных (`LF_DATA=/srv/lostfound`) содержит:
+The data directory (`LF_DATA=/srv/lostfound`) contains:
 
 ```text
 /srv/lostfound/
 ├── server.py
 ├── lostfound.db
 ├── uploads/
-└── site/            # собранный frontend/dist
+└── site/            # built frontend/dist
 ```
 
 ## 3. systemd
 
-Юнит лежит в `deploy/lostfound.service`:
+The unit is in `deploy/lostfound.service`:
 
 ```ini
 [Unit]
-Description=Бюро находок — сервис потерянных вещей вуза
+Description=Campus Lost & Found — university lost & found service
 After=network.target
 
 [Service]
@@ -86,7 +86,7 @@ StandardError=journal
 WantedBy=multi-user.target
 ```
 
-Установка:
+Install:
 
 ```bash
 sudo install -m 0644 deploy/lostfound.service /etc/systemd/system/lostfound.service
@@ -95,11 +95,11 @@ sudo systemctl enable --now lostfound
 sudo systemctl status lostfound --no-pager
 ```
 
-Backend слушает только `127.0.0.1:8100` — наружу порт не открывается.
+The backend listens only on `127.0.0.1:8100` — the port is not opened publicly.
 
-## 4. Caddy на app-хосте
+## 4. Caddy on the app host
 
-Используйте `deploy/caddy-app.txt` (в нём остались только плейсхолдеры):
+Use `deploy/caddy-app.txt` (it contains placeholders only):
 
 ```caddyfile
 <domain> {
@@ -122,16 +122,16 @@ Backend слушает только `127.0.0.1:8100` — наружу порт �
 }
 ```
 
-Важно: используется `handle`, а не `handle_path` — backend ожидает полный путь `/api/...` и `/uploads/...`.
+Important: `handle` is used, not `handle_path` — the backend expects the full path `/api/...` and `/uploads/...`.
 
 ```bash
 sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 
-## 5. Caddy на edge
+## 5. Caddy on the edge
 
-Публичный узел терминирует TLS и выпускает сертификат Let's Encrypt. Конфиг — `deploy/caddy-edge.txt`:
+The public node terminates TLS and issues a Let's Encrypt certificate. Config — `deploy/caddy-edge.txt`:
 
 ```caddyfile
 <domain> {
@@ -145,7 +145,7 @@ sudo systemctl reload caddy
 }
 ```
 
-`tls_insecure_skip_verify` нужен потому, что app-хост отдаёт internal-сертификат. Более строгий вариант — доверять внутреннему CA явно:
+`tls_insecure_skip_verify` is needed because the app host serves an internal certificate. A stricter option is to trust the internal CA explicitly:
 
 ```caddyfile
 transport http {
@@ -154,62 +154,62 @@ transport http {
 }
 ```
 
-Для выпуска Let's Encrypt должны быть доступны 80/443 на `<domain>`; DNS проверяется до перезагрузки Caddy.
+For Let's Encrypt issuance, ports 80/443 must be reachable on `<domain>`; DNS is checked before reloading Caddy.
 
-## 6. Проверка
+## 6. Verification
 
 ```bash
-# backend жив и отдаёт справочники
+# backend is alive and serves reference lists
 curl -fsS https://<domain>/api/meta | head -c 200; echo
 
-# главная и SPA-маршрут
+# index and SPA route
 curl -fsS -o /dev/null -w 'index: %{http_code}\n' https://<domain>/
 curl -fsS -o /dev/null -w 'spa:   %{http_code}\n' https://<domain>/find
 
-# загрузка фото
+# photo upload
 curl -fsS -X POST https://<domain>/api/upload \
   -H 'Content-Type: image/jpeg' --data-binary @test.jpg; echo
 
-# журналы
+# logs
 sudo systemctl status lostfound --no-pager
 sudo journalctl -u lostfound -n 50 --no-pager
 ```
 
-Ожидаемо: `200` на всех запросах, в `/api/meta` — JSON со справочниками, в ответе загрузки — `file`, `url`, `size`.
+Expected: `200` on all requests, JSON with reference lists in `/api/meta`, and `file`, `url`, `size` in the upload response.
 
-## 7. Обновление
+## 7. Update
 
 ```bash
-# 1. собрать фронтенд на <build-host>
+# 1. build the frontend on <build-host>
 cd frontend && npm install && npm run build
 
-# 2. выложить статику
+# 2. deploy statics
 rsync -a --delete frontend/dist/ <user>@<app-host>:/srv/lostfound/site/
 
-# 3. если менялся backend — заменить и перезапустить
+# 3. if the backend changed — replace and restart
 scp backend/server.py <user>@<app-host>:/tmp/server.py
 ssh <user>@<app-host> 'sudo install -o lostfound -g lostfound -m 0644 /tmp/server.py /srv/lostfound/server.py && sudo systemctl restart lostfound'
 
-# 4. если менялся Caddyfile — проверить и перезагрузить
+# 4. if the Caddyfile changed — validate and reload
 ssh <user>@<app-host> 'sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy'
 ```
 
-## 8. Откат
+## 8. Rollback
 
-Держите предыдущую статику и backend:
+Keep the previous statics and backend:
 
 ```bash
-# на app-хосте
+# on the app host
 sudo mv /srv/lostfound/site /srv/lostfound/site.prev
 sudo mv /srv/lostfound/site.new /srv/lostfound/site
-sudo systemctl restart lostfound   # если откатывается backend
+sudo systemctl restart lostfound   # if the backend is rolled back
 ```
 
-Если статика выложена через `rsync --delete`, храните её копию в `/srv/lostfound/releases/<timestamp>/` и переключайте симлинк `site` — это атомарнее, чем откат поверх каталога.
+If statics are deployed via `rsync --delete`, keep a copy in `/srv/lostfound/releases/<timestamp>/` and switch the `site` symlink — that is more atomic than rolling back over a directory.
 
-## 9. Резервные копии
+## 9. Backups
 
-SQLite нельзя копировать `cp` на живой базе — используйте backup API:
+SQLite must not be copied with `cp` on a live database — use the backup API:
 
 ```bash
 sudo install -d -m 0700 /var/backups/lostfound
@@ -223,7 +223,7 @@ PY
 sudo tar -C /srv/lostfound -czf /var/backups/lostfound/uploads-$(date +%F).tar.gz uploads
 ```
 
-Проверка восстановления — обязательная часть бэкапа:
+Restore verification is a mandatory part of backups:
 
 ```bash
 sudo systemctl stop lostfound
@@ -235,21 +235,21 @@ sudo systemctl start lostfound
 curl -fsS https://<domain>/api/items?page_size=1
 ```
 
-## 10. Диагностика
+## 10. Diagnostics
 
-| Симптом | Вероятная причина | Что проверить |
+| Symptom | Likely cause | What to check |
 | :--- | :--- | :--- |
-| `502` на `/api` | backend не запущен или не тот порт | `systemctl status lostfound`, `ss -ltnp \| grep 8100` |
-| `404` на `/api/...` | в Caddy использован `handle_path` | заменить на `handle`, сохранить полный путь |
-| `404` при переходе на `/find` | нет SPA-fallback | `try_files {path} /index.html` |
-| Ошибка сертификата на edge | DNS или ACME недоступен | `dig <domain>`, логи Caddy, порты 80/443 |
-| Фото `404` | `LF_DATA` не совпадает с каталогом uploads | `Environment=LF_DATA=...`, права `lostfound` |
-| `413` при загрузке | фото больше 20 МБ | сжать на клиенте или поднять лимит осознанно |
+| `502` on `/api` | backend not running or wrong port | `systemctl status lostfound`, `ss -ltnp \| grep 8100` |
+| `404` on `/api/...` | `handle_path` used in Caddy | replace with `handle`, keep the full path |
+| `404` on `/find` | no SPA fallback | `try_files {path} /index.html` |
+| Certificate error on edge | DNS or ACME unavailable | `dig <domain>`, Caddy logs, ports 80/443 |
+| Photo `404` | `LF_DATA` does not match the uploads directory | `Environment=LF_DATA=...`, `lostfound` permissions |
+| `413` on upload | photo larger than 20 MB | compress on the client or raise the limit deliberately |
 
-## 11. Безопасность
+## 11. Security
 
-- Backend слушает loopback; снаружи доступен только reverse proxy с TLS.
-- Секретов в репозитории нет: параметры задаются через systemd `Environment`.
-- Права на данные — `lostfound:lostfound`, бэкапы — `0700`.
-- Не публикуйте `lostfound.db` и `uploads/` в Git: они в `.gitignore`.
-- Токены пользователей сервер хранит только в виде SHA-256; утечка БД не даёт готовых токенов.
+- The backend listens on loopback; only the TLS reverse proxy is publicly reachable.
+- No secrets in the repository: parameters are set via systemd `Environment`.
+- Data permissions — `lostfound:lostfound`, backups — `0700`.
+- Do not publish `lostfound.db` and `uploads/` to Git: they are in `.gitignore`.
+- The server stores user tokens only as SHA-256; a database leak does not yield ready tokens.

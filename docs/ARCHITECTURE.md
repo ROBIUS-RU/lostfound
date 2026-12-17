@@ -1,23 +1,23 @@
-# Архитектура
+# Architecture
 
-«Бюро находок» — небольшое self-hosted приложение: SPA на React и backend на стандартной библиотеке Python. Никаких внешних БД, очередей и облачных сервисов.
+"Campus Lost & Found" is a small self-hosted application: a React SPA and a backend on the Python standard library. No external DBs, queues, or cloud services.
 
-## Компоненты
+## Components
 
-| Компонент | Роль | Где лежит |
+| Component | Role | Location |
 | :--- | :--- | :--- |
-| `frontend/` | SPA: лента, поиск, мастер публикации, карточка, чат, «Мои» | собирается в `frontend/dist` |
-| `backend/server.py` | REST API, SQLite, загрузка фото, мок-AI | `/srv/lostfound/server.py` |
-| `lostfound.db` | таблицы `items`, `threads`, `messages`, `subs` | `/srv/lostfound/data/` |
-| `uploads/` | фото, отдаются по `/uploads/:file` | `/srv/lostfound/uploads/` |
-| `deploy/lostfound.service` | systemd-юнит backend | `/etc/systemd/system/` |
-| `deploy/caddy-*.txt` | блоки Caddy для edge и app-хоста | `/etc/caddy/Caddyfile` |
+| `frontend/` | SPA: feed, search, publishing wizard, card, chat, "Mine" | built into `frontend/dist` |
+| `backend/server.py` | REST API, SQLite, photo uploads, mock AI | `/srv/lostfound/server.py` |
+| `lostfound.db` | tables `items`, `threads`, `messages`, `subs` | `/srv/lostfound/data/` |
+| `uploads/` | photos, served via `/uploads/:file` | `/srv/lostfound/uploads/` |
+| `deploy/lostfound.service` | backend systemd unit | `/etc/systemd/system/` |
+| `deploy/caddy-*.txt` | Caddy blocks for the edge and app host | `/etc/caddy/Caddyfile` |
 
-## Поток запроса
+## Request flow
 
 ```mermaid
 sequenceDiagram
-    participant B as Браузер
+    participant B as Browser
     participant C as Caddy
     participant A as Backend
     participant DB as SQLite
@@ -27,138 +27,138 @@ sequenceDiagram
     B->>C: GET /api/items?type=found
     C->>A: reverse_proxy 127.0.0.1:8100
     A->>DB: SELECT ... WHERE status='active'
-    DB-->>A: строки
+    DB-->>A: rows
     A-->>C: JSON
     C-->>B: JSON
 ```
 
-Edge-узел терминирует TLS и проксирует запрос на app-хост. App-хост отдаёт статику SPA и проксирует `/api/*` и `/uploads/*` на backend, который слушает только loopback.
+The edge node terminates TLS and proxies the request to the app host. The app host serves the SPA static files and proxies `/api/*` and `/uploads/*` to the backend, which listens only on loopback.
 
-## Анонимная модель
+## Anonymous model
 
-Аккаунтов нет. Вместо них — три вида токенов:
+There are no accounts. Instead there are three kinds of tokens:
 
-| Токен | Кому выдаётся | Когда | Где хранится |
+| Token | Issued to | When | Where stored |
 | :--- | :--- | :--- | :--- |
-| `finder_token` | автору карточки | `POST /api/items` | `localStorage` браузера |
-| `thread_token` | заявителю «Это моё!» | `POST /api/items/:id/claim` | `localStorage` браузера |
-| `sub_token` | подписчику | `POST /api/subscriptions` | `localStorage` браузера |
+| `finder_token` | card author | `POST /api/items` | browser `localStorage` |
+| `thread_token` | "This is mine!" claimant | `POST /api/items/:id/claim` | browser `localStorage` |
+| `sub_token` | subscriber | `POST /api/subscriptions` | browser `localStorage` |
 
-Сервер хранит только `SHA-256` от токена. Сам токен отдаётся один раз — в ответе на создание. Потеря токена означает потерю доступа к карточке или чату; восстановления нет.
+The server stores only the `SHA-256` of the token. The token itself is returned once — in the creation response. Losing the token means losing access to the card or chat; there is no recovery.
 
-Заголовки:
+Headers:
 
-- `X-Finder-Token` — автор карточки: редактирование, удаление, возврат, просмотр скрытой приметы.
-- `X-Thread-Token` или `?t=` — участник чата.
-- `X-Finder-Token` также подходит для чата со стороны автора.
+- `X-Finder-Token` — card author: editing, deletion, return, viewing the hidden identifying mark.
+- `X-Thread-Token` or `?t=` — chat participant.
+- `X-Finder-Token` also works for the chat on the author's side.
 
-## Модель данных
+## Data model
 
 ### `items`
 
-| Поле | Что хранит |
+| Field | What it stores |
 | :--- | :--- |
-| `id` | автоинкремент |
-| `type` | `found` (находка) или `lost` (потеря) |
-| `category`, `color`, `brand`, `name` | категория, цвет (через запятую), бренд, название |
-| `notes_public`, `notes_hidden` | публичное описание и скрытая примета |
-| `location`, `room` | корпус и аудитория |
-| `storage_type`, `storage_place` | где физически лежит вещь |
-| `photo` | имя файла в `uploads/` |
-| `status` | `active` или `returned` |
-| `finder_hash`, `finder_nick` | хеш токена автора и его ник |
-| `created_at` | время создания, мс |
+| `id` | autoincrement |
+| `type` | `found` (found item) or `lost` (lost item) |
+| `category`, `color`, `brand`, `name` | category, color (comma-separated), brand, name |
+| `notes_public`, `notes_hidden` | public description and hidden identifying mark |
+| `location`, `room` | building and room |
+| `storage_type`, `storage_place` | where the item physically is |
+| `photo` | file name in `uploads/` |
+| `status` | `active` or `returned` |
+| `finder_hash`, `finder_nick` | author's token hash and their nickname |
+| `created_at` | creation time, ms |
 
 ### `threads`
 
-| Поле | Что хранит |
+| Field | What it stores |
 | :--- | :--- |
-| `item_id` | карточка, по которой открыт чат (уникально) |
-| `claimant_nick`, `claimant_hash` | ник и хеш токена заявителя |
-| `status` | `open` или `returned` |
-| `created_at` | время открытия, мс |
+| `item_id` | card the chat is opened for (unique) |
+| `claimant_nick`, `claimant_hash` | claimant's nickname and token hash |
+| `status` | `open` or `returned` |
+| `created_at` | opening time, ms |
 
 ### `messages`
 
-| Поле | Что хранит |
+| Field | What it stores |
 | :--- | :--- |
-| `thread_id` | чат |
-| `sender` | `finder` или `claimant` |
-| `body` | текст сообщения |
-| `created_at` | время, мс |
+| `thread_id` | chat |
+| `sender` | `finder` or `claimant` |
+| `body` | message text |
+| `created_at` | time, ms |
 
 ### `subs`
 
-| Поле | Что хранит |
+| Field | What it stores |
 | :--- | :--- |
-| `token_hash` | хеш токена подписки |
-| `filters` | JSON: категория, цвет, корпус, текст |
-| `last_seen` | время последней выдачи совпадений |
+| `token_hash` | subscription token hash |
+| `filters` | JSON: category, color, building, text |
+| `last_seen` | time of the last match delivery |
 
-## Сценарии
+## Scenarios
 
-### Находка
+### Found item
 
-1. Нашедший загружает фото (`POST /api/upload`) и получает имя файла.
-2. Публикует карточку (`POST /api/items`, `type=found`) и получает `finder_token`.
-3. Потерявший видит карточку в ленте и нажимает «Это моё!» (`POST /api/items/:id/claim`).
-4. Создаётся `thread`, заявитель получает `thread_token`.
-5. Стороны обмениваются сообщениями. Нашедший проверяет владельца по скрытой примете.
-6. Нашедший отмечает возврат (`POST /api/items/:id/return` или `POST /api/threads/:id/return`).
+1. The finder uploads a photo (`POST /api/upload`) and gets the file name.
+2. Publishes the card (`POST /api/items`, `type=found`) and gets a `finder_token`.
+3. The loser sees the card in the feed and taps "This is mine!" (`POST /api/items/:id/claim`).
+4. A `thread` is created, and the claimant gets a `thread_token`.
+5. The parties exchange messages. The finder verifies the owner by the hidden identifying mark.
+6. The finder marks the return (`POST /api/items/:id/return` or `POST /api/threads/:id/return`).
 
-### Потеря
+### Lost item
 
-1. Потерявший публикует карточку (`POST /api/items`, `type=lost`) — фото необязательно.
-2. Нашедший видит её во вкладке «Потери» и нажимает «Я это нашёл!».
-3. Дальше тот же чат, но роли и подсказки меняются: потерявший просит описать вещь, нашедший подтверждает детали.
-4. Автор карточки отмечает возврат.
+1. The loser publishes the card (`POST /api/items`, `type=lost`) — the photo is optional.
+2. The finder sees it in the "Lost" tab and taps "I found this!".
+3. Then it is the same chat, but the roles and hints change: the loser asks for a description of the item, the finder confirms the details.
+4. The card author marks the return.
 
-### Возврат
+### Return
 
-Возврат — это статус, а не удаление. Карточка остаётся в БД со `status=returned` и исчезает из активной ленты. Чат закрывается.
+A return is a status, not a deletion. The card stays in the DB with `status=returned` and disappears from the active feed. The chat is closed.
 
-## Фото
+## Photos
 
-- Фронтенд сжимает изображение через `canvas` в JPEG перед загрузкой — это решает HEIC с iPhone и уменьшает трафик.
-- Backend принимает **сырое тело** запроса, без `multipart/form-data`.
-- Лимит — 20 МБ; разрешены `image/jpeg`, `image/png`, `image/webp`.
-- Имя файла генерируется случайно (`secrets.token_hex(16)`), расширение — по MIME.
-- Отдача — `/uploads/:file` с `Cache-Control: public, max-age=604800`; имя проверяется регуляркой, чтобы не выпустить path traversal.
-- Фото не отправляются во внешние Vision API.
+- The frontend compresses the image via `canvas` into JPEG before uploading — this handles HEIC from iPhone and reduces traffic.
+- The backend accepts the **raw request body**, without `multipart/form-data`.
+- The limit is 20 MB; `image/jpeg`, `image/png`, `image/webp` are allowed.
+- The file name is generated randomly (`secrets.token_hex(16)`), the extension follows the MIME.
+- Serving — `/uploads/:file` with `Cache-Control: public, max-age=604800`; the name is validated with a regex to prevent path traversal.
+- Photos are not sent to external Vision APIs.
 
-## Мок-AI
+## Mock AI
 
-Реальные Vision API в сети недоступны, поэтому `analyze_photo()` детерминированно выводит подсказки из SHA-256 имени файла:
+Real Vision APIs are unavailable on the network, so `analyze_photo()` deterministically derives suggestions from the SHA-256 of the file name:
 
-- одно и то же фото всегда даёт одинаковые категорию, цвет, бренд и примету;
-- разные фото — разные подсказки;
-- `confidence` — псевдослучайное число 0.55–0.95.
+- the same photo always yields the same category, color, brand, and identifying mark;
+- different photos yield different suggestions;
+- `confidence` is a pseudo-random number 0.55–0.95.
 
-Чтобы подключить реальный AI, замените `analyze_photo()` в `backend/server.py`; контракт ответа останется прежним.
+To connect real AI, replace `analyze_photo()` in `backend/server.py`; the response contract stays the same.
 
-## Фильтры
+## Filters
 
-- Цвет хранится строкой через запятую: `чёрный,белый`.
-- Фильтр принимает несколько цветов и использует логику **ИЛИ**: карточка подходит, если её цвета пересекаются с выбранными.
-- Сравнение идёт по целым токенам, без ложных подстрок.
-- Пагинация: `page` с 1, `page_size` от 1 до 50 (по умолчанию 20).
+- Color is stored as a comma-separated string: `black,white`.
+- The filter accepts several colors and uses **OR** logic: a card matches if its colors intersect with the selected ones.
+- Comparison is by whole tokens, without false substrings.
+- Pagination: `page` from 1, `page_size` from 1 to 50 (default 20).
 - `period`: `today`, `3d`, `week`, `month`.
-- `include_returned=1` показывает и возвращённые вещи.
+- `include_returned=1` also shows returned items.
 
-## Ролевые подсказки
+## Role hints
 
-`GET /api/threads/:id/messages` возвращает поле `hint`, разное для двух сторон:
+`GET /api/threads/:id/messages` returns a `hint` field that differs for the two parties:
 
-- у находки нашедший проверяет заявителя по скрытой примете;
-- у потери потерявший просит нашедшего описать вещь;
-- заявитель видит подсказку о том, что его будут проверять.
+- for a found item, the finder verifies the claimant by the hidden identifying mark;
+- for a lost item, the loser asks the finder to describe the item;
+- the claimant sees a hint that they will be verified.
 
-Тексты лежат в `THREAD_HINT_*` в `backend/server.py`.
+The texts live in `THREAD_HINT_*` in `backend/server.py`.
 
-## Ограничения
+## Limitations
 
-- SQLite и локальные файлы — один app-хост; горизонтального масштабирования нет.
-- Подписки — pull-модель: клиент запрашивает совпадения, push-уведомлений нет.
-- Мок-AI не распознаёт реальные объекты.
-- Потеря токена = потеря доступа; восстановления аккаунта нет по дизайну.
-- CORS открыт (`*`), потому что API публичный; при необходимости ограничьте доменом.
+- SQLite and local files — one app host; no horizontal scaling.
+- Subscriptions are a pull model: the client requests matches, there are no push notifications.
+- The mock AI does not recognize real objects.
+- Losing a token = losing access; there is no account recovery by design.
+- CORS is open (`*`) because the API is public; restrict it by domain if needed.

@@ -7,17 +7,17 @@ import Modal from '../components/Modal'
 import { api } from '../api'
 
 const PERIODS = [
-  { value: '', label: 'Всё время' },
-  { value: 'today', label: 'Сегодня' },
-  { value: '3d', label: '3 дня' },
-  { value: 'week', label: 'Неделя' },
-  { value: 'month', label: 'Месяц' },
+  { value: '', label: 'All time' },
+  { value: 'today', label: 'Today' },
+  { value: '3d', label: '3 days' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
 ]
 
 const TYPE_TABS = [
-  { value: 'all', label: 'Все' },
-  { value: 'found', label: 'Находки' },
-  { value: 'lost', label: 'Потери' },
+  { value: 'all', label: 'All' },
+  { value: 'found', label: 'Found' },
+  { value: 'lost', label: 'Lost' },
 ]
 
 export default function Feed({ meta }) {
@@ -26,10 +26,10 @@ export default function Feed({ meta }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
-  // Вкладки типа поста: all | found | lost
+  // Post type tabs: all | found | lost
   const [typeTab, setTypeTab] = useState('all')
 
-  // Активные фильтры. color — массив (мультивыбор)
+  // Active filters. color is an array (multi-select)
   const [filters, setFilters] = useState({
     category: '',
     color: [],
@@ -39,8 +39,8 @@ export default function Feed({ meta }) {
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
 
-  // Защита от гонок: при быстрой смене фильтров ответ старого запроса
-  // не должен перезаписывать/дописывать список от нового
+  // Race protection: when filters change quickly, the old request response
+  // must not overwrite/append to the list from the new one
   const reqSeq = useRef(0)
 
   const fetchItems = useCallback(
@@ -71,7 +71,7 @@ export default function Feed({ meta }) {
     [filters, typeTab],
   )
 
-  // Загружаем при изменении фильтров или вкладки
+  // Load when filters or tab change
   useEffect(() => {
     fetchItems(1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,23 +82,23 @@ export default function Feed({ meta }) {
     setShowFilters(false)
   }
 
-  // Считаем активные фильтры; пустой массив = не активен
+  // Count active filters; an empty array = inactive
   const activeFilterCount = Object.values(filters).filter((v) =>
     Array.isArray(v) ? v.length > 0 : Boolean(v),
   ).length
 
   const hasMore = items.length < total
 
-  const titleByTab = { all: 'Лента', found: 'Находки', lost: 'Потери' }
+  const titleByTab = { all: 'Feed', found: 'Found', lost: 'Lost' }
 
   return (
     <div className="px-4 py-4">
-      {/* Заголовок + кнопка фильтров */}
+      {/* Header + filter button */}
       <div className="mb-3 flex items-center justify-between">
         <div>
           <h2 className="text-lg font-bold text-slate-900">{titleByTab[typeTab]}</h2>
           <p className="text-xs text-slate-500">
-            {total > 0 ? `Всего ${total}` : 'Загружаем…'}
+            {total > 0 ? `Total ${total}` : 'Loading…'}
           </p>
         </div>
         <button
@@ -107,7 +107,7 @@ export default function Feed({ meta }) {
           className="relative flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-indigo-200 active:scale-95"
         >
           <SlidersHorizontal size={16} />
-          Фильтры
+          Filters
           {activeFilterCount > 0 && (
             <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
               {activeFilterCount}
@@ -116,7 +116,7 @@ export default function Feed({ meta }) {
         </button>
       </div>
 
-      {/* Вкладки типа поста */}
+      {/* Post type tabs */}
       <div className="mb-4 flex gap-2 overflow-x-auto scroll-thin">
         {TYPE_TABS.map((t) => (
           <button
@@ -136,7 +136,7 @@ export default function Feed({ meta }) {
         ))}
       </div>
 
-      {/* Список находок */}
+      {/* Items list */}
       {error && (
         <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {error}
@@ -145,7 +145,7 @@ export default function Feed({ meta }) {
             onClick={() => fetchItems(1)}
             className="ml-2 font-medium underline"
           >
-            Повторить
+            Retry
           </button>
         </div>
       )}
@@ -153,22 +153,22 @@ export default function Feed({ meta }) {
       {loading && items.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-16 text-slate-400">
           <Loader2 size={32} className="animate-spin" />
-          <p className="text-sm">Загружаем находки…</p>
+          <p className="text-sm">Loading items…</p>
         </div>
       ) : items.length === 0 && !error ? (
         typeTab === 'lost' ? (
           <EmptyState
             icon="box"
-            title="Пока никто ничего не потерял"
-            subtitle="Хорошая новость. А если что-то потеряете — публикуйте, и нашедшие откликнутся."
-            action={{ to: '/lost', label: 'Я потерял вещь' }}
+            title="No one has lost anything yet"
+            subtitle="Good news. And if you lose something — post it and finders will respond."
+            action={{ to: '/lost', label: 'I lost an item' }}
           />
         ) : (
           <EmptyState
             icon="box"
-            title="Пока ничего не найдено"
-            subtitle="Будьте первым: найдите вещь и помогите её владельцу вернуться к ней."
-            action={{ to: '/find', label: 'Найти вещь' }}
+            title="Nothing found yet"
+            subtitle="Be the first: find an item and help its owner get it back."
+            action={{ to: '/find', label: 'Report item' }}
           />
         )
       ) : (
@@ -185,7 +185,7 @@ export default function Feed({ meta }) {
               onClick={() => fetchItems(page + 1)}
               className="mt-4 w-full rounded-full border border-slate-200 bg-white py-3 text-sm font-medium text-slate-600 transition hover:border-indigo-200 active:scale-95"
             >
-              Показать ещё
+              Show more
             </button>
           )}
 
@@ -197,11 +197,11 @@ export default function Feed({ meta }) {
         </>
       )}
 
-      {/* Модалка фильтров */}
+      {/* Filters modal */}
       <Modal
         open={showFilters}
         onClose={() => setShowFilters(false)}
-        title="Фильтры"
+        title="Filters"
         footer={
           <div className="flex gap-3">
             <button
@@ -209,20 +209,20 @@ export default function Feed({ meta }) {
               onClick={resetFilters}
               className="flex-1 rounded-full border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
             >
-              Сбросить
+              Reset
             </button>
             <button
               type="button"
               onClick={() => setShowFilters(false)}
               className="flex-1 rounded-full bg-indigo-600 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700"
             >
-              Готово
+              Done
             </button>
           </div>
         }
       >
         <FilterGroup
-          label="Период"
+          label="Period"
           options={PERIODS}
           value={filters.period}
           onChange={(v) => setFilters((f) => ({ ...f, period: v }))}
@@ -230,20 +230,20 @@ export default function Feed({ meta }) {
         {meta && (
           <>
             <FilterGroup
-              label="Категория"
+              label="Category"
               options={meta.categories.map((c) => ({ value: c, label: c }))}
               value={filters.category}
               onChange={(v) => setFilters((f) => ({ ...f, category: v }))}
             />
             <FilterGroup
-              label="Цвет"
+              label="Color"
               options={meta.colors.map((c) => ({ value: c, label: c }))}
               value={filters.color}
               onChange={(v) => setFilters((f) => ({ ...f, color: v }))}
               multi
             />
             <FilterGroup
-              label="Корпус / место"
+              label="Building / location"
               options={meta.buildings.map((b) => ({ value: b, label: b }))}
               value={filters.building}
               onChange={(v) => setFilters((f) => ({ ...f, building: v }))}
@@ -256,13 +256,13 @@ export default function Feed({ meta }) {
 }
 
 function FilterGroup({ label, options, value, onChange, multi = false }) {
-  // В мультивыборе value — массив; в одиночном — строка
+  // For multi-select, value is an array; for single-select, a string
   const selected = multi ? (Array.isArray(value) ? value : []) : value
   return (
     <div className="mb-5">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
         {label}
-        {multi && <span className="ml-1 normal-case text-slate-300">· можно несколько</span>}
+        {multi && <span className="ml-1 normal-case text-slate-300">· multiple allowed</span>}
       </p>
       <div className="flex flex-wrap gap-2">
         {options.map((opt) => {

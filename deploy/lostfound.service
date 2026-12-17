@@ -1,5 +1,5 @@
 [Unit]
-Description=Бюро находок — сервис потерянных вещей вуза
+Description=Campus Lost & Found — university lost & found service
 After=network.target
 
 [Service]

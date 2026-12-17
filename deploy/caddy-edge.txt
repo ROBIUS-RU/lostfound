@@ -1,10 +1,10 @@
-# Бюро находок вуза — poterya.robius.ru (+ poterya.duckdns.org как резерв)
-# Публичная точка входа: edge (ops-01, VLAN20) терминирует TLS и выпускает
-# Let's Encrypt-сертификат. Проксирует на app-хост (vainbladeserv, .164),
-# который отдаёт сайт через internal-сертификат — поэтому tls_insecure_skip_verify.
-# Строгий вариант: заменить на tls_trusted_ca_certs с корневым CA.
+# Campus lost & found — poterya.robius.ru (+ poterya.duckdns.org as backup)
+# Public entry point: edge (ops-01, VLAN20) terminates TLS and issues a
+# Let's Encrypt certificate. Proxies to the app host (vainbladeserv, .164),
+# which serves the site over an internal certificate — hence tls_insecure_skip_verify.
+# Stricter option: replace with tls_trusted_ca_certs using the root CA.
 #
-# На MikroTik WAN-адрес 62.217.190.215, dst-nat tcp 80,443 -> 192.168.20.200 (VIP ops-01).
+# MikroTik WAN address 62.217.190.215, dst-nat tcp 80,443 -> 192.168.20.200 (VIP ops-01).
 poterya.robius.ru, poterya.duckdns.org {
 	reverse_proxy https://192.168.1.164 {
 		header_up Host {host}

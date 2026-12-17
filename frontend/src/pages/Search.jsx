@@ -22,7 +22,7 @@ import {
 export default function Search({ meta }) {
   const toast = useToast()
   const [query, setQuery] = useState('')
-  // color — массив (мультивыбор)
+  // color is an array (multi-select)
   const [filters, setFilters] = useState({
     category: '',
     color: [],
@@ -34,10 +34,10 @@ export default function Search({ meta }) {
   const [searched, setSearched] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
-  // Защита от гонок: при быстрой смене запроса ответ старого не применяем
+  // Race protection: with a fast query change, ignore the stale response
   const reqSeq = useRef(0)
 
-  // Подписка
+  // Subscription
   const [subToken, setSubToken] = useState(getSubToken())
   const [subMatches, setSubMatches] = useState([])
   const [checkingSub, setCheckingSub] = useState(false)
@@ -54,7 +54,7 @@ export default function Search({ meta }) {
         page: pageNum,
         page_size: 50,
       })
-      if (seq !== reqSeq.current) return // устаревший ответ — отбрасываем
+      if (seq !== reqSeq.current) return // stale response — ignore
       setResults((prev) => (append ? [...prev, ...data.items] : data.items))
       setTotal(data.total)
       setPage(pageNum)
@@ -66,7 +66,7 @@ export default function Search({ meta }) {
     }
   }, [query, filters, toast])
 
-  // Автопоиск при вводе (с debounce). color — массив, проверяем длину
+  // Debounced autosuggest on input. color is an array, check its length
   useEffect(() => {
     const hasFilters =
       Boolean(query) ||
@@ -82,7 +82,7 @@ export default function Search({ meta }) {
     return () => clearTimeout(timer)
   }, [query, filters, doSearch])
 
-  // Проверяем новые находки по подписке
+  // Check new found items via subscription
   const checkSubscription = useCallback(async () => {
     if (!subToken) return
     setCheckingSub(true)
@@ -90,7 +90,7 @@ export default function Search({ meta }) {
       const data = await api.subMatches(subToken)
       setSubMatches(data.items || [])
     } catch {
-      // токен мог протухнуть — чистим
+      // token may have expired — clear it
       removeSubToken()
       setSubToken(null)
     } finally {
@@ -113,7 +113,7 @@ export default function Search({ meta }) {
       })
       saveSubToken(data.token)
       setSubToken(data.token)
-      toast('Подписка оформлена. Мы сообщим о новых находках по вашим критериям.', 'success')
+      toast('Subscription set. We will notify you about new items matching your criteria.', 'success')
       checkSubscription()
     } catch (e) {
       toast(e.message, 'error')
@@ -127,7 +127,7 @@ export default function Search({ meta }) {
     removeSubToken()
     setSubToken(null)
     setSubMatches([])
-    toast('Подписка отменена', 'info')
+    toast('Subscription cancelled', 'info')
   }
 
   const activeFilterCount = Object.values(filters).filter((v) =>
@@ -136,7 +136,7 @@ export default function Search({ meta }) {
 
   return (
     <div className="px-4 py-4">
-      {/* Поисковая строка (индиго) */}
+      {/* Search bar (indigo) */}
       <div className="mb-4">
         <div className="relative">
           <SearchIcon
@@ -147,30 +147,30 @@ export default function Search({ meta }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Что вы потеряли? Например: AirPods, ключи…"
+            placeholder="What did you lose? For example: AirPods, keys…"
             className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-11 pr-10 text-sm shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-            aria-label="Поиск находок"
+            aria-label="Search found items"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-              aria-label="Очистить поиск"
+              aria-label="Clear search"
             >
               <X size={16} />
             </button>
           )}
         </div>
 
-        {/* Быстрые фильтры */}
+        {/* Quick filters */}
         <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 scroll-thin">
           <button
             type="button"
             onClick={() => setShowFilters(true)}
             className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:border-indigo-200"
           >
-            Фильтры
+            Filters
             {activeFilterCount > 0 && (
               <span className="flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
                 {activeFilterCount}
@@ -195,13 +195,13 @@ export default function Search({ meta }) {
         </div>
       </div>
 
-      {/* Подписка на уведомления */}
+      {/* Notification subscription */}
       {subToken ? (
         <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-emerald-800">
               <Bell size={16} />
-              <span className="text-sm font-medium">Подписка активна</span>
+              <span className="text-sm font-medium">Subscription active</span>
             </div>
             <button
               type="button"
@@ -209,18 +209,18 @@ export default function Search({ meta }) {
               className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
             >
               <BellOff size={14} />
-              Отменить
+              Cancel
             </button>
           </div>
           {checkingSub ? (
             <p className="mt-2 flex items-center gap-2 text-xs text-emerald-600">
               <Loader2 size={12} className="animate-spin" />
-              Проверяем новые находки…
+              Checking new items…
             </p>
           ) : subMatches.length > 0 ? (
             <div className="mt-2 space-y-2">
               <p className="text-xs font-medium text-emerald-700">
-                Новые находки по вашим критериям:
+                New items matching your criteria:
               </p>
               {subMatches.map((item) => (
                 <ItemCard key={item.id} item={item} />
@@ -228,7 +228,7 @@ export default function Search({ meta }) {
             </div>
           ) : (
             <p className="mt-2 text-xs text-emerald-600">
-              Пока нет новых находок. Мы сообщим, когда появятся подходящие.
+              No new items yet. We will let you know when suitable ones appear.
             </p>
           )}
         </div>
@@ -240,29 +240,29 @@ export default function Search({ meta }) {
             className="mb-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 py-3 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100 active:scale-95"
           >
             <Bell size={16} />
-            Подписаться на уведомления
+            Subscribe to notifications
           </button>
         )
       )}
 
-      {/* Результаты */}
+      {/* Results */}
       {loading ? (
         <div className="flex flex-col items-center gap-3 py-16 text-slate-400">
           <Loader2 size={32} className="animate-spin" />
-          <p className="text-sm">Ищем…</p>
+          <p className="text-sm">Searching…</p>
         </div>
       ) : !searched ? (
         <EmptyState
           icon="search"
-          title="Начните поиск"
-          subtitle="Введите название вещи или выберите фильтры — покажем подходящие находки."
+          title="Start a search"
+          subtitle="Enter an item name or pick filters — we will show matching found items."
         />
       ) : results.length === 0 ? (
         <EmptyState
           icon="search"
-          title="Ничего не найдено"
-          subtitle="Попробуйте изменить запрос или сбросить фильтры. Может, вашу вещь ещё не нашли?"
-          action={{ to: '/find', label: 'Я нашёл её сам' }}
+          title="Nothing found"
+          subtitle="Try changing the query or resetting the filters. Maybe your item has not been found yet?"
+          action={{ to: '/find', label: 'I found it myself' }}
         />
       ) : (
         <>
@@ -278,18 +278,18 @@ export default function Search({ meta }) {
               onClick={() => doSearch(page + 1, true)}
               className="mt-4 w-full rounded-full border border-slate-200 bg-white py-3 text-sm font-medium text-slate-600 transition hover:border-indigo-200 active:scale-95"
             >
-              Показать ещё
+              Show more
             </button>
           )}
         </>
       )}
 
-      {/* Модалка фильтров (общий Modal — с фокус-трапом и Escape) */}
+      {/* Filters modal (shared Modal — focus trap and Escape) */}
       {meta && (
         <Modal
           open={showFilters}
           onClose={() => setShowFilters(false)}
-          title="Фильтры"
+          title="Filters"
           footer={
             <button
               type="button"
@@ -297,19 +297,19 @@ export default function Search({ meta }) {
               className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 py-3 text-sm font-medium text-white transition hover:bg-indigo-700"
             >
               <Check size={16} />
-              Показать результаты
+              Show results
             </button>
           }
         >
           {[
-            { label: 'Категория', key: 'category', options: meta.categories || [], multi: false },
-            { label: 'Цвет', key: 'color', options: meta.colors || [], multi: true },
-            { label: 'Корпус / место', key: 'building', options: meta.buildings || [], multi: false },
+            { label: 'Category', key: 'category', options: meta.categories || [], multi: false },
+            { label: 'Color', key: 'color', options: meta.colors || [], multi: true },
+            { label: 'Building / place', key: 'building', options: meta.buildings || [], multi: false },
           ].map((g) => (
             <div key={g.label} className="mb-5">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 {g.label}
-                {g.multi && <span className="ml-1 normal-case text-slate-300">· можно несколько</span>}
+                {g.multi && <span className="ml-1 normal-case text-slate-300">· multiple allowed</span>}
               </p>
               <div className="flex flex-wrap gap-2">
                 {g.options.map((opt) => {
@@ -359,7 +359,7 @@ function Chip({ label, onRemove }) {
         type="button"
         onClick={onRemove}
         className="rounded-full p-0.5 transition hover:bg-indigo-500"
-        aria-label={`Убрать ${label}`}
+        aria-label={`Remove ${label}`}
       >
         <X size={13} />
       </button>

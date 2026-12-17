@@ -13,7 +13,7 @@ export default function Modal({ open, onClose, title, children, footer }) {
           'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         )
       : []
-    // Фокус внутрь диалога, чтобы Tab не уходил на фон
+    // Focus inside the dialog so Tab does not escape to the background
     if (focusables.length) focusables[0].focus()
     const onKey = (e) => {
       if (e.key === 'Escape') {
@@ -56,23 +56,23 @@ export default function Modal({ open, onClose, title, children, footer }) {
         className="animate-toast-in w-full max-w-lg rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Заголовок */}
+        {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Закрыть"
+            aria-label="Close"
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Тело */}
+        {/* Body */}
         <div className="max-h-[70vh] overflow-y-auto px-5 py-4 scroll-thin">{children}</div>
 
-        {/* Подвал */}
+        {/* Footer */}
         {footer && (
           <div className="border-t border-slate-100 px-5 py-4">{footer}</div>
         )}

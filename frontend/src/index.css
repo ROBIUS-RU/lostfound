@@ -14,7 +14,7 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Тонкий скроллбар для чата и лент */
+/* Thin scrollbar for chat and feeds */
 .scroll-thin::-webkit-scrollbar {
   width: 6px;
 }
@@ -23,7 +23,7 @@ body {
   border-radius: 3px;
 }
 
-/* Анимация появления тостов и модалок */
+/* Toast and modal appear animation */
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }

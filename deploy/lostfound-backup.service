@@ -1,5 +1,5 @@
 [Unit]
-Description=Ежедневный бэкап «Бюро находок» (локально + Google Drive)
+Description=Daily backup of Campus Lost & Found (local + Google Drive)
 
 [Service]
 Type=oneshot

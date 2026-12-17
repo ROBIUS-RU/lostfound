@@ -1,8 +1,8 @@
 #!/bin/bash
-# Ежедневный бэкап «Бюро находок»: база + фото.
-# Локально: /srv/backup/lostfound/ (ротация 14 копий),
-# offsite: gcrypt:robius-offsite/backups/lostfound/ — Google Drive (ротация 30 дней).
-# Запуск: lostfound-backup.timer (04:15) или вручную: systemctl start lostfound-backup.service
+# Daily backup of Campus Lost & Found: DB + photos.
+# Local: /srv/backup/lostfound/ (rotate 14 copies),
+# offsite: gcrypt:robius-offsite/backups/lostfound/ — Google Drive (rotate 30 days).
+# Run: lostfound-backup.timer (04:15) or manually: systemctl start lostfound-backup.service
 set -euo pipefail
 umask 077
 
@@ -21,13 +21,13 @@ tmp="$dest.tmp"
 work=$(mktemp -d /var/tmp/lostfound-backup.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 
-# Консистентная онлайн-копия БД (без остановки сервиса)
+# Consistent online DB copy (without stopping the service)
 if ! sqlite3 "$SRC/lostfound.db" ".backup '$work/lostfound.db'"; then
     log "db backup FAILED"
     exit 1
 fi
 
-# Фото (сервис туда только дописывает новые файлы — cp -a достаточно)
+# Photos (the service only appends new files there — cp -a is enough)
 cp -a "$SRC/uploads" "$work/uploads"
 
 if tar -czf "$tmp" -C "$work" lostfound.db uploads 2>>"$LOG" && gzip -t "$tmp"; then
@@ -46,7 +46,7 @@ else
     exit 1
 fi
 
-# Ротация: 14 копий локально, 30 дней на Drive
+# Rotation: 14 copies locally, 30 days on Drive
 find "$LOCAL_DIR" -name 'lostfound-*.tar.gz' -mtime +14 -delete
 $RCLONE delete "$DEST" --min-age 30d --log-level ERROR 2>>"$LOG" || true
 exit 0

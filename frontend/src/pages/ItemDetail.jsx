@@ -70,13 +70,13 @@ export default function ItemDetail({ meta }) {
   const doClaim = async () => {
     setClaiming(true)
     try {
-      const res = await api.claimItem(id, nickname.trim() || 'Аноним')
+      const res = await api.claimItem(id, nickname.trim() || 'Anonymous')
       setClaimantNick(nickname.trim())
       saveThreadToken(res.thread_id, res.thread_token)
-      // Сохраняем пару (thread_id, token) — чтобы чат был виден в «Моих»
-      // и после перезакрытия сайта.
+      // Save the (thread_id, token) pair so the chat stays visible in "My items"
+      // even after the site is closed.
       saveClaimThread(res.thread_id, res.thread_token)
-      toast('Заявка отправлена! Открываю чат.', 'success')
+      toast('Claim submitted! Opening the chat.', 'success')
       navigate(`/chat/${res.thread_id}`)
     } catch (e) {
       toast(e.message, 'error')
@@ -88,7 +88,7 @@ export default function ItemDetail({ meta }) {
   const markReturned = async () => {
     try {
       await api.returnItem(id, getFinderToken(id))
-      toast('Вещь отмечена как возвращённая', 'success')
+      toast('Item marked as returned', 'success')
       setItem((it) => ({ ...it, status: 'returned' }))
     } catch (e) {
       toast(e.message, 'error')
@@ -99,7 +99,7 @@ export default function ItemDetail({ meta }) {
     setDeleting(true)
     try {
       await api.deleteItem(id, finderToken)
-      toast('Карточка удалена', 'success')
+      toast('Card deleted', 'success')
       navigate('/me')
     } catch (e) {
       toast(e.message, 'error')
@@ -112,7 +112,7 @@ export default function ItemDetail({ meta }) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-slate-400">
         <Loader2 size={32} className="animate-spin" />
-        <p className="text-sm">Загружаем…</p>
+        <p className="text-sm">Loading…</p>
       </div>
     )
   }
@@ -126,7 +126,7 @@ export default function ItemDetail({ meta }) {
           onClick={() => navigate('/')}
           className="rounded-full bg-slate-100 px-5 py-2.5 text-sm font-medium text-slate-600"
         >
-          ← К ленте
+          ← Back to feed
         </button>
       </div>
     )
@@ -139,17 +139,17 @@ export default function ItemDetail({ meta }) {
 
   return (
     <div className="px-4 py-4">
-      {/* Назад */}
+      {/* Back */}
       <button
         type="button"
         onClick={() => navigate(-1)}
         className="mb-3 flex items-center gap-1 text-sm font-medium text-slate-500 transition hover:text-slate-700"
       >
         <ArrowLeft size={16} />
-        Назад
+        Back
       </button>
 
-      {/* Фото */}
+      {/* Photo */}
       <div className="relative mb-4 overflow-hidden rounded-3xl bg-slate-100">
         {item.photo ? (
           <img
@@ -162,25 +162,25 @@ export default function ItemDetail({ meta }) {
             <Camera size={48} />
           </div>
         )}
-        {/* Бейдж типа поста */}
+        {/* Post type badge */}
         <div className="absolute right-4 top-4">
           <span
             className={`rounded-full px-3 py-1.5 text-xs font-semibold text-white shadow-lg ${
               isLost ? 'bg-rose-600' : 'bg-emerald-600'
             }`}
           >
-            {isLost ? 'Потеря' : 'Находка'}
+            {isLost ? 'Lost' : 'Found'}
           </span>
         </div>
         {returned && (
           <div className="absolute left-4 top-4 flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
             <CheckCircle2 size={14} />
-            {isLost ? 'Вещь найдена' : 'Возвращено владельцу'}
+            {isLost ? 'Item found' : 'Returned to owner'}
           </div>
         )}
       </div>
 
-      {/* Информация */}
+      {/* Info */}
       <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-1 flex items-start justify-between gap-3">
           <h2 className="text-xl font-bold text-slate-900">
@@ -202,7 +202,7 @@ export default function ItemDetail({ meta }) {
           <div className="flex items-center gap-2 text-slate-600">
             <MapPin size={15} className="shrink-0 text-slate-400" />
             <span>
-              {item.location || 'Место не указано'}
+              {item.location || 'Location not specified'}
               {item.room && `, ${item.room}`}
             </span>
           </div>
@@ -226,25 +226,25 @@ export default function ItemDetail({ meta }) {
         {item.notes_public && (
           <div className="mt-4 rounded-2xl bg-slate-50 p-4">
             <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Приметы
+              Details
             </p>
             <p className="text-sm leading-relaxed text-slate-600">{item.notes_public}</p>
           </div>
         )}
 
-        {/* Скрытая примета — только для нашедшего */}
+        {/* Hidden detail — only for the finder */}
         {isFinder && item.notes_hidden && (
           <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
             <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-600">
               <Lock size={12} />
-              Скрытая примета (видна только вам)
+              Hidden detail (visible only to you)
             </p>
             <p className="text-sm leading-relaxed text-amber-800">{item.notes_hidden}</p>
           </div>
         )}
       </div>
 
-      {/* Действия */}
+      {/* Actions */}
       <div className="mt-5 space-y-3">
         {!returned && !isFinder && (
           <button
@@ -255,7 +255,7 @@ export default function ItemDetail({ meta }) {
             }`}
           >
             <HandHeart size={20} />
-            {isLost ? 'Я это нашёл!' : 'Это моё!'}
+            {isLost ? 'I found this!' : 'This is mine!'}
           </button>
         )}
 
@@ -267,7 +267,7 @@ export default function ItemDetail({ meta }) {
               className="flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white py-3.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             >
               <MessageSquare size={18} />
-              {isLost ? 'Отклики нашедших' : 'Ответы владельцев'}
+              {isLost ? 'Finder responses' : 'Owner replies'}
             </button>
             <button
               type="button"
@@ -275,7 +275,7 @@ export default function ItemDetail({ meta }) {
               className="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 py-3.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
             >
               <CheckCircle2 size={18} />
-              {isLost ? 'Вещь вернулась ко мне' : 'Вещь возвращена владельцу'}
+              {isLost ? 'Item came back to me' : 'Item returned to owner'}
             </button>
             <div className="flex gap-3">
               <button
@@ -284,7 +284,7 @@ export default function ItemDetail({ meta }) {
                 className="flex flex-1 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               >
                 <Pencil size={16} />
-                Редактировать
+                Edit
               </button>
               <button
                 type="button"
@@ -292,7 +292,7 @@ export default function ItemDetail({ meta }) {
                 className="flex flex-1 items-center justify-center gap-2 rounded-full border border-rose-200 bg-white py-3 text-sm font-medium text-rose-600 transition hover:bg-rose-50"
               >
                 <Trash2 size={16} />
-                Удалить
+                Delete
               </button>
             </div>
           </>
@@ -301,16 +301,16 @@ export default function ItemDetail({ meta }) {
         {returned && isFinder && (
           <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-center text-sm text-emerald-700">
             <CheckCircle2 size={16} className="mr-1 inline" />
-            {isLost ? 'Вещь найдена и вернулась. Спасибо!' : 'Вещь возвращена. Спасибо!'}
+            {isLost ? 'Item found and returned. Thank you!' : 'Item returned. Thank you!'}
           </div>
         )}
       </div>
 
-      {/* Модалка заявки */}
+      {/* Claim modal */}
       <Modal
         open={showClaimModal}
         onClose={() => setShowClaimModal(false)}
-        title={isLost ? 'Вы нашли эту вещь?' : 'Это ваша вещь?'}
+        title={isLost ? 'Did you find this item?' : 'Is this your item?'}
         footer={
           <button
             type="button"
@@ -323,12 +323,12 @@ export default function ItemDetail({ meta }) {
             {claiming ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                Отправляем…
+                Sending…
               </>
             ) : (
               <>
                 <HandHeart size={16} />
-                {isLost ? 'Откликнуться' : 'Отправить заявку'}
+                {isLost ? 'Respond' : 'Send claim'}
               </>
             )}
           </button>
@@ -336,26 +336,26 @@ export default function ItemDetail({ meta }) {
       >
         <p className="mb-4 text-sm text-slate-500">
           {isLost
-            ? 'Опишите вещь в анонимном чате — содержимое, приметы, детали. Владелец сверит и подтвердит. Ваши данные не собираются — только ник.'
-            : 'Нашедший проверит вас по скрытой примете в анонимном чате. Ваши данные не собираются — только ник.'}
+            ? 'Describe the item in an anonymous chat — contents, details, specifics. The owner will verify and confirm. No data is collected — only a nickname.'
+            : 'The finder will verify you by the hidden detail in an anonymous chat. No data is collected — only a nickname.'}
         </p>
         <label className="mb-1.5 block text-sm font-medium text-slate-700">
-          Как к вам обращаться?
+          What should we call you?
         </label>
         <input
           type="text"
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
-          placeholder="Например, Маша или просто «Аноним»"
+          placeholder="For example, Mary or just “Anonymous”"
           className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
         />
       </Modal>
 
-      {/* Подтверждение удаления карточки */}
+      {/* Card deletion confirmation */}
       <Modal
         open={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
-        title="Удалить карточку?"
+        title="Delete this card?"
         footer={
           <div className="flex w-full gap-3">
             <button
@@ -364,7 +364,7 @@ export default function ItemDetail({ meta }) {
               disabled={deleting}
               className="flex-1 rounded-full border border-slate-200 bg-white py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
             >
-              Отмена
+              Cancel
             </button>
             <button
               type="button"
@@ -375,12 +375,12 @@ export default function ItemDetail({ meta }) {
               {deleting ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
-                  Удаляем…
+                  Deleting…
                 </>
               ) : (
                 <>
                   <Trash2 size={16} />
-                  Удалить
+                  Delete
                 </>
               )}
             </button>
@@ -388,8 +388,8 @@ export default function ItemDetail({ meta }) {
         }
       >
         <p className="mb-4 text-sm text-slate-500">
-          Карточка будет удалена безвозвратно вместе с чатом и сообщениями по ней. Отменить
-          действие нельзя.
+          The card will be permanently deleted together with its chat and messages.
+          This action cannot be undone.
         </p>
       </Modal>
     </div>

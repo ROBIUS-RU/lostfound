@@ -1,15 +1,15 @@
-# зависимости и артефакты сборки
+# dependencies and build artifacts
 node_modules/
 dist/
 __pycache__/
 *.pyc
 
-# локальные данные (БД и загруженные фото) — в репозиторий не коммитим
+# local data (DB and uploaded photos) — do not commit to the repository
 lostfound.db
 *.db
 uploads/
 data/
 
-# окружение и секреты
+# environment and secrets
 .env
 *.env

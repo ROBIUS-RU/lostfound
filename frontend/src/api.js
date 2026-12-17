@@ -1,6 +1,6 @@
-// API-клиент «Бюро находок».
-// Все запросы идут на относительные пути /api/* и /uploads/* —
-// их проксирует Caddy на бэкенд.
+// Lost & Found API client.
+// All requests use relative paths /api/* and /uploads/* —
+// Caddy proxies them to the backend.
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -14,20 +14,20 @@ async function request(path, { method = 'GET', body, headers = {} } = {}) {
   try {
     data = await res.json()
   } catch {
-    // пустой/не-JSON ответ
+    // empty or non-JSON response
   }
   if (!res.ok) {
-    const message = data?.error?.message || `Ошибка сервера (${res.status})`
+    const message = data?.error?.message || `Server error (${res.status})`
     throw Object.assign(new Error(message), { status: res.status })
   }
   return data
 }
 
 export const api = {
-  // Справочники
+  // Reference data
   meta: () => request('/api/meta'),
 
-  // Фото: сырое тело, фронт заранее сжимает до JPEG
+  // Photos: raw body, the frontend compresses to JPEG beforehand
   uploadPhoto: async (blob) => {
     const res = await fetch('/api/upload', {
       method: 'POST',
@@ -36,17 +36,17 @@ export const api = {
     })
     const data = await res.json().catch(() => null)
     if (!res.ok) {
-      throw Object.assign(new Error(data?.error?.message || 'Не удалось загрузить фото'), {
+      throw Object.assign(new Error(data?.error?.message || 'Failed to upload photo'), {
         status: res.status,
       })
     }
     return data // { file, url, size }
   },
 
-  // Мок-AI анализ фото
+  // Mock AI photo analysis
   aiAnalyze: (photo) => request('/api/ai/analyze', { method: 'POST', body: { photo } }),
 
-  // Находки
+  // Found items
   createItem: (payload) => request('/api/items', { method: 'POST', body: payload }),
   listItems: (params = {}) => {
     const qs = new URLSearchParams()
@@ -71,29 +71,29 @@ export const api = {
       headers: { ...JSON_HEADERS, 'X-Finder-Token': finderToken },
       body: {},
     }),
-  // Редактирование карточки автором (по finder-токену)
+  // Edit a listing as the author (via finder token)
   updateItem: (id, finderToken, payload) =>
     request(`/api/items/${id}`, {
       method: 'PUT',
       headers: { ...JSON_HEADERS, 'X-Finder-Token': finderToken },
       body: payload,
     }),
-  // Удаление карточки автором (по finder-токену)
+  // Delete a listing as the author (via finder token)
   deleteItem: (id, finderToken) =>
     request(`/api/items/${id}`, {
       method: 'DELETE',
       headers: { 'X-Finder-Token': finderToken },
     }),
 
-  // Чат «Это моё!»
+  // "This is mine!" chat
   claimItem: (id, nickname) =>
     request(`/api/items/${id}/claim`, { method: 'POST', body: { nickname } }),
-  // finderTokens — массив токенов (по всем карточкам браузера) или один токен
+  // finderTokens — an array of tokens (for all browser listings) or a single token
   myThreads: (finderTokens) =>
     request('/api/my-threads', {
       headers: { 'X-Finder-Token': (Array.isArray(finderTokens) ? finderTokens : [finderTokens]).join(',') },
     }),
-  // Чаты как заявителя: токены чатов из localStorage (claim_threads)
+  // Chats as a claimant: chat tokens from localStorage (claim_threads)
   myClaimThreads: (tokens) =>
     request(`/api/my-claim-threads?t=${encodeURIComponent((tokens || []).join(','))}`),
   threadMessages: (threadId, token) =>
@@ -110,7 +110,7 @@ export const api = {
       body: {},
     }),
 
-  // Подписки на уведомления
+  // Notification subscriptions
   createSub: (filters) => request('/api/subscriptions', { method: 'POST', body: filters }),
   subMatches: (token) => request(`/api/subscriptions/${token}/matches`),
   deleteSub: (token) => request(`/api/subscriptions/${token}`, { method: 'DELETE' }),

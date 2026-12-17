@@ -82,7 +82,7 @@ function ToastContainer({ toasts, dismiss }) {
               type="button"
               onClick={() => dismiss(t.id)}
               className="shrink-0 rounded-full p-0.5 opacity-70 transition hover:opacity-100"
-              aria-label="Закрыть"
+              aria-label="Close"
             >
               <X size={16} />
             </button>

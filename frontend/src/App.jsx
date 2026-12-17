@@ -10,7 +10,7 @@ import Chat from './pages/Chat'
 import MyItems from './pages/MyItems'
 import { api } from './api'
 
-// Страница правки: читает id карточки и передаёт FindItem в режим редактирования
+// Edit page: reads the listing id and passes FindItem into edit mode
 function EditItemPage({ meta }) {
   const { id } = useParams()
   return <FindItem meta={meta} editId={id} />
@@ -27,7 +27,7 @@ export default function App() {
         if (!cancelled) setMeta(m)
       })
       .catch(() => {
-        // справочники не критичны — работаем с дефолтами
+        // reference data is not critical — fall back to defaults
       })
     return () => {
       cancelled = true
@@ -40,9 +40,9 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Feed meta={meta} />} />
           <Route path="/search" element={<Search meta={meta} />} />
-          {/* key различает /find и /lost: без него при переходе между
-               маршрутами компонент не пересоздаётся и внутреннее состояние
-               (выбранный тип, шаг) сохраняется между визитами */}
+          {/* key distinguishes /find and /lost: without it, navigating between
+               routes doesn't remount the component, and internal state
+               (selected type, step) persists between visits */}
           <Route path="/find" element={<FindItem key="find" meta={meta} />} />
           <Route path="/lost" element={<FindItem key="lost" meta={meta} initialType="lost" />} />
           <Route path="/item/:id" element={<ItemDetail />} />

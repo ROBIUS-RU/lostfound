@@ -1,29 +1,29 @@
-# Бюро находок вуза — poterya.robius.ru (+ poterya.duckdns.org как резерв)
-# App-хост (vainbladeserv, .164): статика SPA в /srv/lostfound/site, API и фото — на backend
-# (lostfound.service, 127.0.0.1:8100, слушает только loopback).
-# TLS — internal: сертификат для этого хоста выпускает edge (ops-01) и проксирует
-# сюда по HTTPS с SNI=poterya.robius.ru.
+# Campus lost & found — poterya.robius.ru (+ poterya.duckdns.org as backup)
+# App host (vainbladeserv, .164): SPA statics in /srv/lostfound/site, API and photos go to the backend
+# (lostfound.service, 127.0.0.1:8100, listens on loopback only).
+# TLS — internal: the certificate for this host is issued by the edge (ops-01), which proxies
+# here over HTTPS with SNI=poterya.robius.ru.
 poterya.robius.ru, poterya.duckdns.org {
 	tls internal
 
 	root * /srv/lostfound/site
 	encode zstd gzip
 
-	# Security-заголовки (как у robius.ru)
+	# Security headers (as on robius.ru)
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		X-Frame-Options SAMEORIGIN
 		Referrer-Policy strict-origin-when-cross-origin
-		# CSP: SPA одно-origin'ная. blob: — object-URL превью фото, data: —
-		# инлайн-favicon; 'unsafe-inline' в style — style-атрибуты React.
+		# CSP: SPA is same-origin. blob: — object-URL of photo previews, data: —
+		# inline favicon; 'unsafe-inline' in style — React style attributes.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; upgrade-insecure-requests"
 	}
 
-	# API и загрузки фото -> backend.
-	# ВАЖНО: используем handle (не handle_path), чтобы сохранить полный путь
-	# /api/... и /uploads/... — backend ожидает их целиком (его роутер
-	# матчит ^/api/meta$ и т.п.). handle_path срезал бы префикс и дал 404.
+	# API and photo uploads -> backend.
+	# IMPORTANT: we use handle (not handle_path) to preserve the full path
+	# /api/... and /uploads/... — the backend expects them in full (its router
+	# matches ^/api/meta$ etc.). handle_path would strip the prefix and 404.
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8100
 	}
@@ -31,15 +31,15 @@ poterya.robius.ru, poterya.duckdns.org {
 		reverse_proxy 127.0.0.1:8100
 	}
 
-	# Hashed-ассеты (JS/CSS с хешем контента в имени): кэш на год
+	# Hashed assets (JS/CSS with content hash in the name): cache for a year
 	@hashed path /assets/*
 	handle @hashed {
 		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
 
-	# SPA-оболочка и всё остальное: всегда ревалидировать
-	# (index.html не должен кешироваться, иначе клиент сидит на старом бандле)
+	# SPA shell and everything else: always revalidate
+	# (index.html must not be cached, otherwise the client stays on an old bundle)
 	handle {
 		try_files {path} /index.html
 		header Cache-Control "no-cache"

@@ -39,7 +39,7 @@ export default function MyItems({ meta }) {
       setError(null)
       const ids = getMyItemIds()
       try {
-        // Мои находки (по сохранённым id, с finder-токеном — видно скрытые приметы)
+        // My found items (by saved ids, with finder token — hidden details visible)
         const itemResults = await Promise.allSettled(
           ids.map((id) => api.getItem(id, getFinderToken(id))),
         )
@@ -47,7 +47,7 @@ export default function MyItems({ meta }) {
           .filter((r) => r.status === 'fulfilled')
           .map((r) => r.value)
 
-        // Чаты от владельцев: все finder-токены этого браузера, а не только первый
+        // Chats from owners: all finder tokens of this browser, not just the first
         let loadedThreads = []
         const finderTokens = ids.map(getFinderToken).filter(Boolean)
         if (finderTokens.length) {
@@ -55,8 +55,9 @@ export default function MyItems({ meta }) {
           loadedThreads = t.threads || []
         }
 
-        // Мои чаты как заявителя (потерявшего): токены из localStorage.
-        // Без этого чат терялся при закрытии сайта — возвращаться было некуда.
+        // My chats as a claimant (the one who lost): tokens from localStorage.
+        // Without this the chat was lost when the site was closed — there was
+        // no way back to it.
         let loadedClaim = []
         const claimList = getClaimThreads()
         if (claimList.length) {
@@ -83,14 +84,14 @@ export default function MyItems({ meta }) {
   }, [])
 
   const openThread = (t) => {
-    // Нашедший открывает чат своим finder-токеном находки
+    // The finder opens the chat with their own finder token for the item
     const ft = getFinderToken(t.item_id)
     if (ft) saveThreadToken(t.thread_id, ft)
     navigate(`/chat/${t.thread_id}`)
   }
 
   const openClaimThread = (t) => {
-    // Заявитель открывает чат сохранённым thread-токеном
+    // The claimant opens the chat with the saved thread token
     const entry = getClaimThreads().find(
       (x) => x && String(x.thread_id) === String(t.thread_id),
     )
@@ -103,7 +104,7 @@ export default function MyItems({ meta }) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-slate-400">
         <Loader2 size={32} className="animate-spin" />
-        <p className="text-sm">Загружаем ваши находки…</p>
+        <p className="text-sm">Loading your items…</p>
       </div>
     )
   }
@@ -117,7 +118,7 @@ export default function MyItems({ meta }) {
           onClick={() => navigate('/')}
           className="rounded-full bg-slate-100 px-5 py-2.5 text-sm font-medium text-slate-600"
         >
-          ← К ленте
+          ← Back to feed
         </button>
       </div>
     )
@@ -127,26 +128,26 @@ export default function MyItems({ meta }) {
     return (
       <EmptyState
         icon="box"
-        title="Вы ещё ничего не публиковали"
-        subtitle="Найдите вещь и опубликуйте её — так вы поможете владельцу её вернуть. Или публикуйте свою потерю."
-        action={{ to: '/find', label: 'Опубликовать' }}
+        title="You have not published anything yet"
+        subtitle="Find an item and publish it — that way you help the owner get it back. Or publish your own lost item."
+        action={{ to: '/find', label: 'Publish' }}
       />
     )
   }
 
   return (
     <div className="px-4 py-4">
-      <h2 className="mb-1 text-lg font-bold text-slate-900">Мои находки и потери</h2>
+      <h2 className="mb-1 text-lg font-bold text-slate-900">My finds and losses</h2>
       <p className="mb-4 text-xs text-slate-500">
-        Что опубликовано с этого устройства
+        Published from this device
       </p>
 
-      {/* Мои чаты как заявителя (потерявшего вещь) */}
+      {/* My chats as a claimant (the one who lost the item) */}
       {claimThreads.length > 0 && (
         <div className="mb-6">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
             <HandHeart size={16} className="text-rose-500" />
-            Мои чаты (я потерял)
+            My chats (I lost it)
           </h3>
           <div className="space-y-2">
             {claimThreads.map((t) => {
@@ -169,19 +170,19 @@ export default function MyItems({ meta }) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-slate-800">
-                      {t.name || t.category || 'Вещь'}
+                      {t.name || t.category || 'Item'}
                     </p>
                     <p className="truncate text-xs text-slate-500">
-                      {t.type === 'lost' ? 'Потеря' : 'Находка'} · {timeAgo(t.created_at)}
+                      {t.type === 'lost' ? 'Lost' : 'Found'} · {timeAgo(t.created_at)}
                     </p>
                   </div>
                   {closed ? (
                     <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                      Возвращено
+                      Returned
                     </span>
                   ) : (
                     <span className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
-                      Чат открыт
+                      Chat open
                     </span>
                   )}
                   <ChevronRight size={18} className="shrink-0 text-slate-300" />
@@ -192,12 +193,12 @@ export default function MyItems({ meta }) {
         </div>
       )}
 
-      {/* Отклики на посты */}
+      {/* Responses to posts */}
       {threads.length > 0 && (
         <div className="mb-6">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
             <MessageSquare size={16} className="text-indigo-500" />
-            Отклики и заявки
+            Responses and claims
           </h3>
           <div className="space-y-2">
             {threads.map((t) => (
@@ -218,10 +219,10 @@ export default function MyItems({ meta }) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-slate-800">
-                    {t.claimant_nick || 'Аноним'}
+                    {t.claimant_nick || 'Anonymous'}
                   </p>
                   <p className="truncate text-xs text-slate-500">
-                    {t.type === 'lost' ? 'Потеря · ' : ''}
+                    {t.type === 'lost' ? 'Lost · ' : ''}
                     {t.name || t.category} · {timeAgo(t.created_at)}
                   </p>
                 </div>
@@ -232,7 +233,7 @@ export default function MyItems({ meta }) {
                       : 'bg-emerald-50 text-emerald-700'
                   }`}
                 >
-                  {t.type === 'lost' ? 'Потеря' : 'Находка'}
+                  {t.type === 'lost' ? 'Lost' : 'Found'}
                 </span>
                 <ChevronRight size={18} className="shrink-0 text-slate-300" />
               </button>
@@ -241,10 +242,10 @@ export default function MyItems({ meta }) {
         </div>
       )}
 
-      {/* Мои находки */}
+      {/* My found items */}
       <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
         <PackageSearch size={16} className="text-emerald-500" />
-        Опубликованные вещи
+        Published items
       </h3>
       <div className="grid gap-3 sm:grid-cols-2">
         {items.map((item) => {
@@ -269,15 +270,15 @@ export default function MyItems({ meta }) {
                   {item.name || item.category}
                 </p>
                 <p className="truncate text-xs text-slate-500">
-                  {item.type === 'lost' ? 'Потеря · ' : ''}
-                  {item.location || 'место не указано'} · {timeAgo(item.created_at)}
+                  {item.type === 'lost' ? 'Lost · ' : ''}
+                  {item.location || 'location not specified'} · {timeAgo(item.created_at)}
                 </p>
               </div>
               {returned ? (
                 <CheckCircle2 size={18} className="shrink-0 text-emerald-500" />
               ) : (
                 <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                  Активна
+                  Active
                 </span>
               )}
             </Link>
