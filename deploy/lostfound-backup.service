@@ -1,5 +1,5 @@
 [Unit]
-Description=Lost & Found daily backup (local + Google Drive offsite)
+Description=Ежедневный бэкап «Бюро находок» (локально + Google Drive)
 
 [Service]
 Type=oneshot

@@ -69,7 +69,7 @@ rsync -a --delete frontend/dist/ <user>@<app-host>:/srv/lostfound/site/
 
 ```ini
 [Unit]
-Description=Campus Lost and Found (Бюро находок)
+Description=Бюро находок — сервис потерянных вещей вуза
 After=network.target
 
 [Service]

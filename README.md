@@ -1,7 +1,7 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-v2.svg">
-    <img src="assets/banner-light-v2.svg" alt="Campus Lost & Found — бюро находок вуза" width="100%">
+    <img src="assets/banner-light-v2.svg" alt="Бюро находок — сервис потерянных вещей вуза" width="100%">
   </picture>
 </div>
 
@@ -16,7 +16,7 @@
 
 </div>
 
-**Campus Lost & Found** — бюро находок вуза без аккаунтов, паролей и регистрации.
+**Бюро находок** — сервис потерянных вещей вуза без аккаунтов, паролей и регистрации.
 Нашёл вещь → сфотографировал → владелец увидел её в ленте и написал в анонимный чат.
 
 > **Живой сервис:** [poterya.robius.ru](https://poterya.robius.ru)

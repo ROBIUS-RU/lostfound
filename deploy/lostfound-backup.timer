@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Lost & Found backup
+Description=Ежедневный бэкап «Бюро находок»
 
 [Timer]
 OnCalendar=*-*-* 04:15:00

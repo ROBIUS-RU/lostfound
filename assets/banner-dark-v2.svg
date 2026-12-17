@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
-  <title id="title">Campus Lost &amp; Found — Бюро находок вуза</title>
+  <title id="title">Бюро находок — сервис потерянных вещей вуза</title>
   <desc id="desc">Нашёл, сфотографировал, вернул. Анонимный сервис потерянных вещей.</desc>
   <defs>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
@@ -50,9 +50,9 @@
   </g>
 
   <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-    <text x="80" y="92" font-size="14" font-weight="700" letter-spacing="4" fill="#818cf8">STPDPNKS · CAMPUS PROJECT</text>
-    <text x="78" y="160" font-size="54" font-weight="800" letter-spacing="-1.5" fill="#f8fafc">Campus <tspan fill="url(#accent)">Lost &amp; Found</tspan></text>
-    <text x="80" y="204" font-size="28" fill="#cbd5e1">Бюро находок вуза</text>
+    <text x="80" y="92" font-size="14" font-weight="700" letter-spacing="4" fill="#818cf8">STPDPNKS · ПРОЕКТ ДЛЯ ВУЗА</text>
+    <text x="78" y="160" font-size="54" font-weight="800" letter-spacing="-1.5" fill="#f8fafc">Бюро <tspan fill="url(#accent)">находок</tspan></text>
+    <text x="80" y="204" font-size="28" fill="#cbd5e1">Сервис потерянных вещей вуза</text>
     <g font-size="17" font-weight="600" letter-spacing="0.2">
       <circle cx="84" cy="244" r="5" fill="#818cf8"/>
       <text x="100" y="250" fill="#94a3b8">Нашёл · Сфотографировал · Вернул</text>
