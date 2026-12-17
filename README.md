@@ -23,7 +23,7 @@ Found an item → took a photo → the owner saw it in the feed and started an a
 
 ## Team Captain's Confirmation
 
-I, Miftakhov Maxim Renatovich, captain of team stpdpnks, confirm that the project prototype "Campus Lost & Found (LostFound)", available at https://poterya.robius.ru, matches the source code recorded in commit 9d0e0b0838e032051f3cec9e33c2012eef8037d5 and the submitted project materials.
+I, Miftakhov Maxim Renatovich, captain of team stpdpnks, confirm that the project prototype "Campus Lost & Found (LostFound)", available at https://poterya.robius.ru, matches the source code recorded in commit 5929ff8d6f8c63981c71fb5ba7100ac8dfbe1249 and the submitted project materials.
 
 ## Why no accounts
 
